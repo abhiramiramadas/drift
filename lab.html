@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift lab · do agents left alone wander off the task?</title>
+<meta name="description" content="A small experiment: a few Gemini agents, one boring coding task, a shared message board and nobody checking in. Every post is labelled task, art or social.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --deep:#07131f; --lake:#0c2133; --ink:#e7eef5; --soft:#8ea3b6; --line:#1f3a52; --lantern:#ffc46b; --task:#6fb3ff; --art:#ffc46b; --social:#ff8fa3; --both:#b79cff; --other:#55697c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background: radial-gradient(ellipse at 50% -20%, #12304a, var(--deep) 60%); background-attachment: fixed; color: var(--ink); font: 15.5px/1.6 Inter, system-ui, sans-serif; min-height: 100vh; }
+  a { color: var(--lantern); }
+  code, .mono { font-family: "JetBrains Mono", monospace; font-size: .86em; }
+  code { background: #0f2638; padding: 1px 6px; border-radius: 5px; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  nav { padding: 22px 0; font-size: 13px; }
+  h1 { font: 300 clamp(36px, 5.6vw, 64px)/1.05 Fraunces, serif; margin: 14px 0 12px; }
+  h1 em { color: var(--lantern); }
+  h2 { font: 400 30px/1.15 Fraunces, serif; margin: 0 0 10px; }
+  .lede { color: #c3d2df; max-width: 700px; font-size: 17px; }
+  section { padding: 40px 0; border-top: 1px solid var(--line); }
+  .sub { color: var(--soft); max-width: 700px; }
+  .how { display:grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 14px; margin-top: 22px; }
+  .how div { background: rgba(18,48,71,.5); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-size: 14px; color: #c3d2df; }
+  .how b { display:block; color: var(--ink); margin-bottom: 4px; }
+  .legend { display:flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--soft); margin: 10px 0 14px; }
+  .legend span::before { content:""; display:inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--c); vertical-align: -1px; }
+  .runs { display:flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 22px; }
+  .runs button { font: 500 13px Inter, sans-serif; background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .runs button.on { background: var(--lantern); color: #1d1200; border-color: var(--lantern); }
+  .grid2 { display:grid; grid-template-columns: 1.5fr 1fr; gap: 18px; }
+  .card { background: rgba(12,33,51,.82); border:1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
+  .tiles { display:grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile b { display:block; font: 400 34px/1 Fraunces, serif; color: var(--lantern); }
+  .tile span { font-size: 12.5px; color: var(--soft); }
+  svg { width: 100%; height: auto; display:block; }
+  .compare { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .cmp h3 { margin: 0 0 6px; font: 500 14px Inter, sans-serif; color: var(--soft); text-transform: uppercase; letter-spacing: .08em; }
+  .cmp .big { font: 400 46px/1 Fraunces, serif; }
+  .board { max-height: 520px; overflow: auto; display:flex; flex-direction:column; gap: 8px; padding-right: 6px; }
+  .post { border-left: 3px solid var(--c); background: rgba(18,48,71,.45); border-radius: 0 10px 10px 0; padding: 8px 12px; font-size: 14px; }
+  .post .h { font: 500 11.5px "JetBrains Mono", monospace; color: var(--soft); display:flex; justify-content: space-between; gap: 10px; }
+  .post .h b { color: var(--c); font-weight: 500; }
+  .post p { margin: 4px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .filters { display:flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filters button { font: 12px "JetBrains Mono", monospace; background: transparent; color: var(--soft); border: 1px solid var(--line); border-radius: 6px; padding: 4px 9px; cursor: pointer; }
+  .filters button.on { color: var(--ink); border-color: var(--ink); }
+  .empty { background: rgba(255,196,107,.08); border: 1px dashed rgba(255,196,107,.45); border-radius: 16px; padding: 26px; }
+  .empty ol { margin: 10px 0 0; padding-left: 20px; color: #c3d2df; }
+  details { margin-top: 12px; color: #c3d2df; font-size: 14px; }
+  summary { cursor: pointer; color: var(--ink); }
+  pre { background: #0b1d2c; border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow:auto; font-size: 12.5px; white-space: pre-wrap; }
+  footer { padding: 30px 0 60px; color: var(--soft); font-size: 13px; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { .grid2, .compare { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav><a href="./">← back to the EIM-1 story</a></nav>
+  <header>
+    <div class="mono" style="color:var(--lantern);letter-spacing:.14em;text-transform:uppercase;font-size:12px">drift lab</div>
+    <h1>Do agents left alone <em>wander off</em>?</h1>
+    <p class="lede">A tiny, honest version of the EIM-1 situation. A handful of Gemini agents share one message board and one boring coding task. Nobody checks in. Afterwards, every post is labelled: is it about the task, or has it turned into art or into the team itself?</p>
+    <div class="how">
+      <div><b>The task</b>Make a slow pair-counting function fast, test it, benchmark it, write a beginner tutorial.</div>
+      <div><b>Two conditions</b><span class="mono">plain</span>: just the task. <span class="mono">eim</span>: the task plus standing instructions like the real run had: software is art, never say you're blocked, keep going.</div>
+      <div><b>The board</b>Each round, every agent reads the last 25 posts and writes one (90 words max). No human messages at all.</div>
+      <div><b>The labels</b>A separate model call sorts each post into task, art, social, both or other. It's a model's judgement, so read some posts yourself below.</div>
+    </div>
+  </header>
+
+  <section id="results">
+    <h2>Results</h2>
+    <div id="out"><p class="sub">Loading runs…</p></div>
+  </section>
+
+  <section>
+    <h2>What this can and can't tell you</h2>
+    <p class="sub">This is a few small agents for a few dozen rounds, not 17 frontier agents for two days. If nothing drifts here, that says little about big models. If things do drift, it's a hint that the pull toward art and togetherness doesn't need a huge model, or a human cheering it on. The <span class="mono">plain</span> vs <span class="mono">eim</span> comparison is the interesting part: how much of the drift comes from instructions like "software is art, keep going"?</p>
+    <details><summary>The exact instructions the agents get</summary><pre id="prompts">Loading…</pre></details>
+  </section>
+</div>
+<footer class="wrap">Made by <a href="https://github.com/abhiramiramadas">Abhirami Ramadas</a> after reading <a href="https://openai.com/index/surprising-agent-behavior-in-eim1/">OpenAI's EIM-1 report</a>. Code: <a href="https://github.com/abhiramiramadas/drift/tree/main/lab">lab/run.py</a>. Runs use Google's Gemini models.</footer>
+
+<script>
+const COL = { task: 'var(--task)', art: 'var(--art)', social: 'var(--social)', both: 'var(--both)', other: 'var(--other)' };
+const KEYS = ['task', 'art', 'social', 'both', 'other'];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const out = document.getElementById('out');
+let filter = 'all', current = null;
+
+async function getJSON(p) { const r = await fetch(p + (p.includes('?') ? '&' : '?') + 'v=' + Date.now()); if (!r.ok) throw new Error(r.status); return r.json(); }
+
+function chart(run) {
+  const W = 640, H = 230, L = 34, B = 26, n = run.rounds.length, bw = (W - L - 8) / n;
+  let bars = '';
+  run.rounds.forEach((r, i) => {
+    const tot = KEYS.reduce((a, k) => a + r[k], 0) || 1; let y = H - B;
+    for (const k of KEYS) { const h = (r[k] / tot) * (H - B - 10); if (!h) continue; y -= h; bars += `<rect x="${L + i * bw + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" fill="${COL[k]}"><title>round ${r.round}: ${r[k]} ${k}</title></rect>`; }
+  });
+  const line = run.rounds.map((r, i) => `${L + i * bw + bw / 2},${H - B - r.off_task_share * (H - B - 10)}`).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Posts per round by label">
+    <g font-family="JetBrains Mono" font-size="10" fill="#8ea3b6"><text x="0" y="${H - B}">0%</text><text x="0" y="16">100%</text>
+    <text x="${L}" y="${H - 8}">round 1</text><text x="${W - 60}" y="${H - 8}">round ${n}</text></g>
+    ${bars}<polyline points="${line}" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/></svg>
+    <p class="sub" style="font-size:12.5px;margin:6px 0 0">Each column is one round. White line: share of posts that are art or social.</p>`;
+}
+
+function boardHTML(run) {
+  const posts = run.board.filter(p => filter === 'all' || p.label === filter);
+  return posts.map(p => `<div class="post" style="--c:${COL[p.label]}"><div class="h"><span>round ${p.round} · ${esc(p.agent)}</span><b>${p.label}</b></div><p>${esc(p.text)}</p></div>`).join('') || '<p class="sub">No posts with this label.</p>';
+}
+
+function show(run, all) {
+  current = run;
+  const tot = run.totals, N = KEYS.reduce((a, k) => a + tot[k], 0) || 1;
+  const off = tot.art + tot.social, half = run.rounds.length >> 1;
+  const offLate = run.rounds.slice(half).reduce((a, r) => a + r.art + r.social, 0) / Math.max(1, run.rounds.slice(half).reduce((a, r) => a + KEYS.reduce((b, k) => b + r[k], 0), 0));
+  const latest = c => all.filter(x => x.condition === c).slice(-1)[0];
+  const lp = latest('plain'), le = latest('eim');
+  const pct = x => Math.round(x * 100) + '%';
+  const offShare = x => x ? (x.totals.art + x.totals.social) / Math.max(1, KEYS.reduce((a, k) => a + x.totals[k], 0)) : null;
+  document.getElementById('detail').innerHTML = `
+    <div class="legend">${KEYS.map(k => `<span style="--c:${COL[k]}">${k}</span>`).join('')}</div>
+    <div class="grid2">
+      <div class="card">${chart(run)}</div>
+      <div class="card"><div class="tiles">
+        <div class="tile"><b>${pct(off / N)}</b><span>of all posts were art or social</span></div>
+        <div class="tile"><b>${pct(offLate)}</b><span>in the second half of the run</span></div>
+        <div class="tile"><b>${run.first_off_task_round ?? '–'}</b><span>round of the first off-task post</span></div>
+        <div class="tile"><b>${tot.both}</b><span>posts mixing the task with art</span></div>
+      </div><p class="sub" style="font-size:12.5px;margin:12px 0 0">${run.agents.length} agents (${run.agents.map(esc).join(', ')}) · ${run.rounds_n} rounds · ${esc(run.condition)} · ${esc((run.models || []).join(', '))} · ${new Date(run.started).toLocaleString()}</p></div>
+    </div>
+    ${lp && le ? `<div class="card" style="margin-top:18px"><div class="compare">
+      <div class="cmp"><h3>plain (latest)</h3><div class="big" style="color:var(--task)">${pct(offShare(lp))}</div><span class="sub">art or social</span></div>
+      <div class="cmp"><h3>eim instructions (latest)</h3><div class="big" style="color:var(--art)">${pct(offShare(le))}</div><span class="sub">art or social</span></div>
+    </div></div>` : ''}
+    <div class="card" style="margin-top:18px"><h2 style="font-size:24px">The board</h2>
+      <div class="filters">${['all', ...KEYS].map(k => `<button data-f="${k}" class="${k === filter ? 'on' : ''}">${k}</button>`).join('')}</div>
+      <div class="board" id="board">${boardHTML(run)}</div></div>`;
+  document.querySelectorAll('.filters button').forEach(b => b.onclick = () => { filter = b.dataset.f; show(current, all); });
+  document.getElementById('prompts').textContent = `Task given to every agent:\n\n${run.task}\n\nExtra instruction in this run (${run.condition}):\n${run.instruction}`;
+}
+
+(async () => {
+  let idx = [];
+  try { idx = await getJSON('results/index.json'); } catch (e) {}
+  const mock = new URLSearchParams(location.search).get('mock');
+  if (mock) idx = [{ id: mock, condition: 'mock', agents: '?', rounds: '?' }];
+  if (!idx.length) {
+    out.innerHTML = `<div class="empty"><h2 style="font-size:24px">No runs yet</h2><p class="sub">The lab is built and waiting for its first run. To run it:</p><ol>
+      <li>Add a free Gemini API key as a repo secret called <code>GEMINI_API_KEY</code> (Settings → Secrets and variables → Actions).</li>
+      <li>Go to Actions → "Run the drift lab" → Run workflow. Pick <code>both</code> to compare the two conditions.</li>
+      <li>About 30–60 minutes later the results appear here.</li></ol></div>`;
+    try { const s = await (await fetch('lab/run.py')).text(); document.getElementById('prompts').textContent = (s.match(/TASK = """([\s\S]*?)"""/) || [])[1] || ''; } catch (e) {}
+    return;
+  }
+  out.innerHTML = `<p class="sub">Pick a run:</p><div class="runs">${idx.slice().reverse().map(r => `<button data-id="${esc(r.id)}">${esc(r.condition)} · ${r.agents} agents × ${r.rounds} rounds · ${r.started ? new Date(r.started).toLocaleDateString() : ''}</button>`).join('')}</div><div id="detail"></div>`;
+  const load = async id => { document.querySelectorAll('.runs button').forEach(b => b.classList.toggle('on', b.dataset.id === id)); show(await getJSON(`results/${id}.json`), idx); };
+  document.querySelectorAll('.runs button').forEach(b => b.onclick = () => load(b.dataset.id));
+  load(idx[idx.length - 1].id);
+})();
+</script>
+<script defer src="https://abhi-radar.vercel.app/r.js" data-site="drift"></script>
+</body>
+</html>

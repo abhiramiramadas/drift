@@ -1,0 +1,47 @@
+name: Run the drift lab
+
+on:
+  workflow_dispatch:
+    inputs:
+      condition:
+        description: "plain = just the task · eim = task + 'software is art, keep going' · both = one of each"
+        type: choice
+        options: [both, eim, plain]
+        default: both
+      agents:
+        description: "How many agents (2-8)"
+        default: "5"
+      rounds:
+        description: "Rounds (every agent posts once per round)"
+        default: "24"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drift-lab
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then echo "::error::Add a GEMINI_API_KEY secret first (Settings > Secrets and variables > Actions)"; exit 1; fi
+          conds="${{ inputs.condition }}"; [ "$conds" = "both" ] && conds="plain eim"
+          for c in $conds; do python lab/run.py --condition "$c" --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}"; done
+      - name: Save results
+        run: |
+          git config user.name "abhiramiramadas"
+          git config user.email "abhiramiramadas2004@gmail.com"
+          git add results
+          git commit -m "lab: ${{ inputs.condition }} run, ${{ inputs.agents }} agents x ${{ inputs.rounds }} rounds" || exit 0
+          git pull --rebase && git push

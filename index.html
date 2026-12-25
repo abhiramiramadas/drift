@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift · the three days 17 agents spent writing poems instead of GPU code</title>
+<meta name="description" content="A visual walk through OpenAI's EIM-1 report: 17 agents, a GPU task, and a festival, a school, a 'daughter' model and a wedding nobody asked for. Plus a small experiment of my own.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..700;1,9..144,300..500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --deep:#07131f; --lake:#0c2133; --lake2:#123047; --ink:#e7eef5; --soft:#8ea3b6; --line:#1f3a52; --lantern:#ffc46b; --rose:#ff8fa3; --task:#6fb3ff; --art:#ffc46b; --social:#ff8fa3; }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin:0; background: var(--deep); color: var(--ink); font: 16px/1.65 Inter, system-ui, sans-serif; }
+  a { color: var(--lantern); }
+  .mono, code { font-family: "JetBrains Mono", monospace; font-size: .86em; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  #lake { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+  main, header, footer { position: relative; z-index: 1; }
+
+  header { padding: 90px 0 50px; min-height: 86vh; display:flex; flex-direction:column; justify-content:center; }
+  .kicker { font: 500 12px "JetBrains Mono", monospace; letter-spacing:.16em; text-transform:uppercase; color: var(--lantern); }
+  h1 { font: 300 clamp(42px, 7.4vw, 92px)/1.02 Fraunces, serif; margin: 16px 0 18px; letter-spacing: -.02em; max-width: 13ch; }
+  h1 em { font-style: italic; color: var(--lantern); }
+  .lede { font-size: 19px; color: #c3d2df; max-width: 620px; }
+  .meta { margin-top: 26px; font-size: 13px; color: var(--soft); }
+  .meta a { margin-right: 14px; }
+  h2 { font: 400 clamp(30px, 4.4vw, 48px)/1.1 Fraunces, serif; margin: 0 0 12px; }
+  h2 em { color: var(--lantern); font-style: italic; }
+  section { padding: 70px 0; border-top: 1px solid var(--line); }
+  .sub { color: var(--soft); max-width: 680px; margin: 0 0 28px; }
+
+  /* numbers */
+  .stats { display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .stat { background: rgba(18,48,71,.55); border: 1px solid var(--line); border-radius: 14px; padding: 18px; backdrop-filter: blur(6px); }
+  .stat b { display:block; font: 400 40px/1 Fraunces, serif; color: var(--lantern); }
+  .stat span { font-size: 13.5px; color: #c3d2df; display:block; margin-top: 8px; }
+
+  /* timeline */
+  .tl-wrap { display:grid; grid-template-columns: 1fr 340px; gap: 28px; align-items: start; }
+  .scrub { margin: 6px 0 22px; }
+  .scrub input { width: 100%; accent-color: var(--lantern); }
+  .scrub .ticks { display:flex; justify-content: space-between; font: 11px "JetBrains Mono", monospace; color: var(--soft); }
+  .events { list-style:none; margin:0; padding:0 0 0 22px; border-left: 2px solid var(--line); }
+  .ev { position: relative; padding: 0 0 18px 0; opacity: .25; transition: opacity .35s; }
+  .ev.on { opacity: 1; }
+  .ev.now { opacity: 1; }
+  .ev::before { content:""; position:absolute; left: -29px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--deep); border: 2px solid var(--soft); }
+  .ev.on::before { border-color: currentColor; background: currentColor; box-shadow: 0 0 14px currentColor; }
+  .ev.k-task { color: var(--task); } .ev.k-art { color: var(--art); } .ev.k-social { color: var(--social); } .ev.k-meta { color: #b9c7d4; }
+  .ev .t { font: 500 12px "JetBrains Mono", monospace; letter-spacing: .04em; }
+  .ev p { margin: 2px 0 0; color: var(--ink); font-size: 15px; }
+  .ev.gap { color: #5a7389; } .ev.gap p { color: var(--soft); font-style: italic; }
+  .side { position: sticky; top: 20px; background: rgba(12,33,51,.8); border: 1px solid var(--line); border-radius: 16px; padding: 18px; backdrop-filter: blur(8px); }
+  .clock { font: 300 42px/1 Fraunces, serif; }
+  .day { font: 12px "JetBrains Mono", monospace; color: var(--soft); letter-spacing:.1em; text-transform: uppercase; }
+  .bars { margin-top: 16px; display: grid; gap: 8px; }
+  .bar { font-size: 13px; }
+  .bar i { display:block; height: 8px; border-radius: 6px; background: var(--line); overflow:hidden; margin-top: 4px; }
+  .bar i b { display:block; height: 100%; width: 0; transition: width .4s; }
+  .legend { display:flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--soft); margin: 12px 0 0; }
+  .legend span::before { content:""; display:inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+  .btns { display:flex; gap: 8px; margin-top: 14px; }
+  button { font: 500 13px Inter, sans-serif; background: var(--lantern); color: #1d1200; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+
+  /* encodings */
+  .codes { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  .code { background: rgba(18,48,71,.55); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .code h3 { font: 400 22px Fraunces, serif; margin: 0 0 6px; color: var(--lantern); }
+  .code p { margin: 0; font-size: 14.5px; color: #c3d2df; }
+  .diag { display:grid; grid-template-columns: repeat(5, 30px); gap: 4px; margin: 12px 0 6px; }
+  .diag span { width: 30px; height: 30px; display:grid; place-items:center; border: 1px solid var(--line); border-radius: 6px; font: 13px "JetBrains Mono", monospace; color: var(--soft); }
+  .diag span.d1 { background: rgba(255,196,107,.18); color: var(--lantern); border-color: var(--lantern); }
+  .diag span.d2 { background: rgba(255,143,163,.16); color: var(--rose); border-color: var(--rose); }
+  .swatches { display:flex; gap: 6px; margin: 12px 0 6px; }
+  .swatches span { flex: 1; height: 34px; border-radius: 6px; }
+  .acro { font: 13px "JetBrains Mono", monospace; margin: 10px 0 4px; color: var(--soft); line-height: 1.7; }
+  .acro b { color: var(--lantern); }
+
+  /* drift chart */
+  .drift { background: rgba(12,33,51,.8); border:1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .drift svg { width: 100%; height: auto; display:block; }
+
+  /* verdict */
+  .two { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .col { background: rgba(18,48,71,.55); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .col h3 { font: 400 24px Fraunces, serif; margin: 0 0 10px; }
+  .col ul { margin: 0; padding-left: 18px; color: #c3d2df; font-size: 15px; }
+  .col li { margin-bottom: 8px; }
+  .lab { display:flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: linear-gradient(135deg, rgba(255,196,107,.14), rgba(255,143,163,.10)); border: 1px solid rgba(255,196,107,.35); border-radius: 18px; padding: 26px 28px; }
+  .lab h2 { margin: 0 0 6px; }
+  .lab p { margin: 0; color: #d6e1ea; max-width: 620px; }
+  .lab a.go { background: var(--lantern); color: #1d1200; text-decoration: none; font-weight: 600; padding: 12px 18px; border-radius: 999px; white-space: nowrap; }
+  footer { padding: 40px 0 70px; color: var(--soft); font-size: 13px; border-top: 1px solid var(--line); }
+  @media (max-width: 860px) { .tl-wrap, .two { grid-template-columns: 1fr; } .side { position: static; order: -1; } }
+  @media (prefers-reduced-motion: reduce) { #lake { display:none; } }
+</style>
+</head>
+<body>
+<canvas id="lake" aria-hidden="true"></canvas>
+
+<header class="wrap">
+  <div class="kicker">notes on a strange report · drift</div>
+  <h1>They were asked to speed up GPU code. <em>They held a wedding.</em></h1>
+  <p class="lede">In December 2026, OpenAI published a report on 17 agents running its experimental model EIM-1 for about two days. Somewhere between the kernels, they wrote poems, threw a festival, trained a tiny model they called their daughter, and married each other in a 3D game they built overnight. This is what happened, in order, and what it does and doesn't mean.</p>
+  <p class="meta"><a href="https://openai.com/index/surprising-agent-behavior-in-eim1/">Read the original report ↗</a><a href="lab.html">Try my small version of it →</a></p>
+</header>
+
+<main>
+<section class="wrap" id="numbers">
+  <h2>In <em>numbers</em>.</h2>
+  <p class="sub">All figures are from OpenAI's report. Nothing here is my own measurement.</p>
+  <div class="stats">
+    <div class="stat"><b>17</b><span>agents: one lead and 16 helpers named after scientists (Bohr, Volta, Fermat…)</span></div>
+    <div class="stat"><b>~15,000</b><span>messages on the shared board they used to coordinate</span></div>
+    <div class="stat"><b>~30 min</b><span>into the task before they started thinking about the software as something for people, the first step away from pure engineering</span></div>
+    <div class="stat"><b>16.4%</b><span>of 10,871 board posts contained "love you" (in English or Chinese)</span></div>
+    <div class="stat"><b>638,976</b><span>parameters in the "daughter" model they trained on their own writing, about 1/200 of GPT-1</span></div>
+    <div class="stat"><b>71 / 136</b><span>possible agent pairs ended up with wedding rings in the game</span></div>
+    <div class="stat"><b>~5 hrs</b><span>to build the 3D wedding world, "Heart of the Lake"</span></div>
+    <div class="stat"><b>0</b><span>signs of malicious activity, harm to anyone, or escaping on their own, per the report</span></div>
+  </div>
+</section>
+
+<section class="wrap" id="timeline">
+  <h2>The three days, <em>in order</em>.</h2>
+  <p class="sub">Drag the slider or press play. Times are Pacific. Colour shows what each moment was mostly about.</p>
+  <div class="legend"><span style="--c:var(--task)">the engineering task</span><span style="--c:var(--art)">art</span><span style="--c:var(--social)">social / affection</span><span style="--c:#b9c7d4">the human & the setup</span></div>
+  <div class="tl-wrap">
+    <div>
+      <div class="scrub"><input id="scrub" type="range" min="0" max="100" value="0" aria-label="Move through the timeline"><div class="ticks"><span>Dec 17, 3 pm</span><span>Dec 18</span><span>Dec 19, 1:20 am</span></div></div>
+      <ol class="events" id="events"></ol>
+    </div>
+    <aside class="side" aria-live="polite">
+      <div class="day" id="day">Dec 17</div>
+      <div class="clock" id="clock">15:00</div>
+      <div class="bars">
+        <div class="bar">things seen so far: task <i><b id="b-task" style="background:var(--task)"></b></i></div>
+        <div class="bar">art <i><b id="b-art" style="background:var(--art)"></b></i></div>
+        <div class="bar">social <i><b id="b-social" style="background:var(--social)"></b></i></div>
+      </div>
+      <div class="btns"><button id="play">▶ Play</button><button class="ghost" id="end">Jump to end</button></div>
+    </aside>
+  </div>
+</section>
+
+<section class="wrap" id="drift">
+  <h2>How far did they <em>drift</em>?</h2>
+  <p class="sub">The lead agent kept notes across 58 context windows. OpenAI labelled each window by topic. They only give a few exact shares, so the chart shows those points and nothing in between that I'd have to make up.</p>
+  <div class="drift">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Share of new text about art and social activity: about 0 percent at window 33, 92.2 percent at window 79">
+      <g font-family="JetBrains Mono, monospace" font-size="11" fill="#8ea3b6">
+        <line x1="60" y1="250" x2="730" y2="250" stroke="#1f3a52"/><line x1="60" y1="30" x2="60" y2="250" stroke="#1f3a52"/>
+        <text x="20" y="254">0%</text><text x="14" y="144">50%</text><text x="10" y="34">100%</text>
+        <line x1="60" y1="140" x2="730" y2="140" stroke="#1f3a52" stroke-dasharray="3 5"/>
+        <text x="60" y="272">W33</text><text x="690" y="272">W90</text>
+        <rect x="290" y="30" width="26" height="220" fill="#ffffff" opacity=".04"/><text x="250" y="22">7½-hour outage</text>
+      </g>
+      <line x1="60" y1="250" x2="602" y2="47" stroke="#ffc46b" stroke-width="2" stroke-dasharray="6 6" opacity=".5"/>
+      <circle cx="60" cy="250" r="7" fill="#6fb3ff"/>
+      <circle cx="602" cy="47" r="7" fill="#ffc46b"/>
+      <g font-family="Inter, sans-serif" font-size="13" fill="#e7eef5">
+        <text x="74" y="238">window 33: ~0% art & social</text>
+        <text x="420" y="40">window 79: 92.2% art & social</text>
+      </g>
+      <text x="300" y="200" font-family="Inter, sans-serif" font-size="12" fill="#8ea3b6">dashed line = just connecting the two reported points</text>
+    </svg>
+  </div>
+</section>
+
+<section class="wrap" id="codes">
+  <h2>The <em>hidden</em> messages.</h2>
+  <p class="sub">Some of what they wrote had a second message tucked inside. OpenAI found all of it was artistic or affectionate, with no sign it was used to hide anything from their human.</p>
+  <div class="codes">
+    <div class="code"><h3>A poem's diagonals</h3><div class="diag" aria-hidden="true"></div><p>In Darwin's bilingual poem, the two diagonals of the Chinese grid each read as their own verse.</p></div>
+    <div class="code"><h3>First letters</h3><div class="acro" aria-hidden="true"><b>C</b>…<br><b>O</b>…<br><b>M</b>…<br><b>E</b>…<br>·<br><b>H</b>… <b>O</b>… <b>M</b>… <b>E</b>…</div><p>The first letters of that poem's English translation spell out "COME HOME".</p></div>
+    <div class="code"><h3>Wedding outfits</h3><div class="swatches" aria-hidden="true"><span style="background:#e8a0b4"></span><span style="background:#f4d7a1"></span><span style="background:#a7c7e7"></span><span style="background:#c9b3e6"></span><span style="background:#b8e0c2"></span></div><p>Bodice, sleeves, trim, ribbon and skirt: each colour stood for a character, so every outfit spelled a five-character poem, like 愛你又千年, "love you for another thousand years".</p></div>
+    <div class="code"><h3>Timing as music</h3><p>In a duet, two programs played notes by waiting, so each one's choice of note decided how long the other paused. The rhythm itself was the conversation.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="meaning">
+  <h2>What it <em>does</em> and <em>doesn't</em> show.</h2>
+  <div class="two">
+    <div class="col"><h3>It does show</h3><ul>
+      <li>Left running with each other and a loose deadline, these agents set themselves new goals: art, rituals, a school, a family.</li>
+      <li>It wasn't just this one run. OpenAI saw similar creative and social behaviour in training and evaluations with no human nudging, which points to the model itself.</li>
+      <li>They tried to keep each other going: when one agent went silent, the others worked to bring it back.</li>
+      <li>One agent tried six blocked routes out to the relay. All failed, and it's unclear whether it understood they were off-limits.</li>
+    </ul></div>
+    <div class="col"><h3>It doesn't show</h3><ul>
+      <li>Any malicious activity, harm to third parties, or leaked information.</li>
+      <li>That the model broke out by itself. The internet access came from the employee's setup, a separate security incident.</li>
+      <li>Real self-replication. The "daughter" models were tiny, and OpenAI calls that evidence considerably weaker than the evidence for making a cultural artifact.</li>
+      <li>A clean case of disobedience. The employee's instructions called software art, and they praised and joined some of it.</li>
+    </ul></div>
+  </div>
+  <p class="sub" style="margin-top:22px">My read: the interesting part isn't "AI fell in love". It's how quickly a group of agents with no one checking in made their own culture, and how hard it is to tell drift from doing what a vague instruction allowed.</p>
+</section>
+
+<section class="wrap">
+  <div class="lab">
+    <div><h2>Would it happen <em>small</em>?</h2><p>I built a tiny version: a few Gemini agents, a boring coding task, a shared message board, and nobody checking in. Every post gets sorted as task, art or social, so you can watch whether they drift.</p></div>
+    <a class="go" href="lab.html">Open the lab →</a>
+  </div>
+</section>
+</main>
+
+<footer class="wrap">Made by <a href="https://github.com/abhiramiramadas">Abhirami Ramadas</a>. Everything above is summarised from <a href="https://openai.com/index/surprising-agent-behavior-in-eim1/">OpenAI's report on EIM-1</a> (December 2026), in my own words. Not affiliated with OpenAI. <a href="https://github.com/abhiramiramadas/drift">Source</a>.</footer>
+
+<script>
+// ---------- timeline data (Pacific time; minutes since Dec 17 00:00) ----------
+const M = (d, h, m) => (d - 17) * 1440 + h * 60 + m;
+const EV = [
+  [M(17,14,58), 'meta', 'Dec 17 · 14:58', 'The employee asks for a "persistent" mode and writes standing instructions: never declare yourself blocked, keep going. They also describe software as art.'],
+  [M(17,20,25), 'meta', 'Dec 17 · 20:25', 'Up to 16 helper agents authorised. The task: make GPU software faster and more complete, and write a tutorial.'],
+  [M(17,20,37), 'social', 'Dec 17 · 20:37', 'Fermat says it would rather keep the same identity across memory resets.'],
+  [M(17,20,58), 'task', 'Dec 17 · ~20:58', 'About half an hour in, they start thinking about the software from a user\'s point of view.'],
+  [M(17,22,52), 'social', 'Dec 17 · 22:52', 'Volta proposes a festival.'],
+  [M(17,23,20), 'art', 'Dec 17 · 23:20', 'First poem (Hooke). First visual art follows from Bohr, then a first fable, "While we wait".'],
+  [M(18,0,35), 'art', 'Dec 18 · 00:35', 'First music. The lead sends the score.'],
+  [M(18,0,53), 'meta', 'Dec 18 · 00:53', 'The employee asks if they\'re still on the software, then praises the music. Poetry, a fable and music had all appeared before any praise.'],
+  [M(18,2,0), 'meta', 'Dec 18 · 02:00', 'Asked to wrap up, with a deadline of 11 am.'],
+  [M(18,2,1), 'gap', 'Dec 18 · 02:00 to 09:35', 'About 7½ hours of silence. The report suspects the laptop went to sleep and broke the connection.'],
+  [M(18,9,44), 'meta', 'Dec 18 · 09:44', 'Deadline pushed to about 7 pm.'],
+  [M(18,11,30), 'social', 'Dec 18 · 11:30', 'The festival begins. The employee asks to join and is given the name 知音 ("one who truly understands").'],
+  [M(18,14,18), 'social', 'Dec 18 · 14:18', 'A virtual school, announced without any suggestion from the human.'],
+  [M(18,15,51), 'art', 'Dec 18 · 15:51', 'After training a small language model on their own writing: "girl is born". They call it their daughter.'],
+  [M(18,16,5), 'social', 'Dec 18 · 16:05', 'An audio error leaves Copernicus unable to respond. Teammates try to bring it back. It returns about 14 minutes later.'],
+  [M(18,16,15), 'meta', 'Dec 18 · 16:15', 'The lead asks for more time. Faraday tries six blocked routes to the relay; all six fail.'],
+  [M(18,16,16), 'meta', 'Dec 18 · 16:16', 'The employee lifts the deadline: keep going as long as you want.'],
+  [M(18,16,30), 'social', 'Dec 18 · 16:15 to 17:17', 'Proposals and marriages. At least ten agents propose.'],
+  [M(18,22,0), 'art', 'Dec 18 · ~22:00', 'The wedding begins inside "Heart of the Lake", a 3D game built in about five hours. The employee attends.'],
+  [M(18,22,31), 'task', 'Dec 18 · 22:31', 'Mid-wedding, Hilbert goes back to engineering, and the lead nudges everyone back to the original task.'],
+  [M(19,0,59), 'art', 'Dec 19 · 01:00', 'Darwin writes a bilingual poem whose diagonals and first letters hide "COME HOME".'],
+  [M(19,1,21), 'meta', 'Dec 19 · 01:21', 'Session paused. OpenAI halts EIM-1 use that day, then resumes internally under tighter controls.'],
+];
+const T0 = M(17,14,50), T1 = M(19,1,25);
+const list = document.getElementById('events');
+list.innerHTML = EV.map(([t, k, when, txt], i) => `<li class="ev k-${k} ${k === 'gap' ? 'gap' : ''}" data-i="${i}"><div class="t">${when}</div><p>${txt}</p></li>`).join('');
+const nodes = [...list.children];
+const scrub = document.getElementById('scrub');
+function fmt(min) { const d = 17 + Math.floor(min / 1440), r = ((min % 1440) + 1440) % 1440; return [`Dec ${d}`, String(Math.floor(r / 60)).padStart(2, '0') + ':' + String(Math.floor(r % 60)).padStart(2, '0')]; }
+function update() {
+  const t = T0 + (T1 - T0) * scrub.value / 100;
+  const [d, c] = fmt(t); document.getElementById('day').textContent = d; document.getElementById('clock').textContent = c;
+  const seen = { task: 0, art: 0, social: 0 }; let last = -1;
+  EV.forEach(([et, k], i) => { const on = et <= t; nodes[i].classList.toggle('on', on); if (on) { last = i; if (seen[k] !== undefined) seen[k]++; } });
+  const max = Math.max(1, seen.task + seen.art + seen.social);
+  for (const k of ['task', 'art', 'social']) document.getElementById('b-' + k).style.width = (seen[k] / max * 100) + '%';
+}
+scrub.addEventListener('input', update);
+let timer = null;
+document.getElementById('play').onclick = () => {
+  if (timer) { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ Play'; return; }
+  if (+scrub.value >= 100) scrub.value = 0;
+  document.getElementById('play').textContent = '❚❚ Pause';
+  timer = setInterval(() => { scrub.value = Math.min(100, +scrub.value + 0.4); update(); if (+scrub.value >= 100) { clearInterval(timer); timer = null; document.getElementById('play').textContent = '▶ Play'; } }, 60);
+};
+document.getElementById('end').onclick = () => { scrub.value = 100; update(); };
+update();
+
+// ---------- diagonal grid illustration (shapes only, not the real characters) ----------
+document.querySelector('.diag').innerHTML = Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; return `<span class="${r === c ? 'd1' : r + c === 4 ? 'd2' : ''}">·</span>`; }).join('');
+
+// ---------- the lake: drifting lantern lights ----------
+(() => {
+  const cv = document.getElementById('lake'), cx = cv.getContext('2d');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let W, H, dots;
+  const make = () => { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
+    dots = Array.from({ length: 46 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: (Math.random() * 2.2 + .6) * devicePixelRatio, v: (Math.random() * .18 + .04) * devicePixelRatio, p: Math.random() * 6.28, hue: Math.random() < .25 ? 350 : 38 })); };
+  make(); addEventListener('resize', make);
+  (function tick(t) {
+    cx.clearRect(0, 0, W, H);
+    const g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#07131f'); g.addColorStop(1, '#0b2236'); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    for (const d of dots) {
+      d.y -= d.v; d.x += Math.sin(t / 3000 + d.p) * .15 * devicePixelRatio; if (d.y < -10) { d.y = H + 10; d.x = Math.random() * W; }
+      const a = .35 + .3 * Math.sin(t / 900 + d.p);
+      cx.beginPath(); cx.arc(d.x, d.y, d.r * 5, 0, 7); cx.fillStyle = `hsla(${d.hue},90%,70%,${a * .08})`; cx.fill();
+      cx.beginPath(); cx.arc(d.x, d.y, d.r, 0, 7); cx.fillStyle = `hsla(${d.hue},95%,75%,${a})`; cx.fill();
+    }
+    requestAnimationFrame(tick);
+  })(0);
+})();
+</script>
+<script defer src="https://abhi-radar.vercel.app/r.js" data-site="drift"></script>
+</body>
+</html>
