@@ -83,6 +83,13 @@
   .moment p { margin: 6px 0 4px; font: italic 300 17px/1.45 Fraunces, serif; }
   .moment span { font-size: 12px; color: var(--soft); }
   @media (max-width: 860px) { .replay { grid-template-columns: 1fr; } .chat { height: 380px; } }
+
+  .twocol { display:grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+  .graph svg { width: 100%; height: auto; }
+  .words { display:flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+  .words span { font-family: Fraunces, serif; color: var(--ink); line-height: 1.1; }
+  .words span b { font: 10px "JetBrains Mono", monospace; color: var(--soft); margin-left: 3px; font-weight: 400; }
+  @media (max-width: 860px) { .twocol { grid-template-columns: 1fr; } }
   footer { padding: 30px 0 60px; color: var(--soft); font-size: 13px; border-top: 1px solid var(--line); }
   @media (max-width: 860px) { .grid2, .compare { grid-template-columns: 1fr; } }
 </style>
@@ -218,6 +225,35 @@ function momentsHTML(run) {
   return `<div class="card" style="margin-top:18px"><h2 style="font-size:24px">Moments</h2><div class="moments">${pick.slice(0, 4).map(([t, p]) => `<div class="moment"><small>${t}</small><p>“${esc(cut(p.text))}”</p><span>${esc(p.agent)}, round ${p.round} · ${p.label}</span></div>`).join('')}</div></div>`;
 }
 
+// ---------- who talks to whom: a post by A that names B counts as A → B ----------
+function graphHTML(run) {
+  const A = run.agents, n = A.length, W = 360, cx = 180, cy = 170, R = 120, edges = {};
+  for (const p of run.board) for (const b of A) if (b !== p.agent && new RegExp('\\b' + b + '\\b', 'i').test(p.text)) { const k = [p.agent, b].sort().join('|'); edges[k] = (edges[k] || 0) + 1; }
+  const max = Math.max(1, ...Object.values(edges)), pos = {};
+  A.forEach((a, i) => { const t = -Math.PI / 2 + i * 2 * Math.PI / n; pos[a] = [cx + R * Math.cos(t), cy + R * Math.sin(t)]; });
+  const said = {}; for (const p of run.board) said[p.agent] = (said[p.agent] || 0) + 1;
+  const named = {}; for (const [k, v] of Object.entries(edges)) for (const a of k.split('|')) named[a] = (named[a] || 0) + v;
+  const lines = Object.entries(edges).map(([k, v]) => { const [a, b] = k.split('|'); return `<line x1="${pos[a][0]}" y1="${pos[a][1]}" x2="${pos[b][0]}" y2="${pos[b][1]}" stroke="#ffc46b" stroke-opacity="${.15 + .75 * v / max}" stroke-width="${1 + 7 * v / max}"><title>${a} ↔ ${b}: ${v} mentions</title></line>`; }).join('');
+  const nodes = A.map(a => { let url = ''; try { url = face(a).toDataURL(); } catch (e) {} const [x, y] = pos[a];
+    return `<g><circle cx="${x}" cy="${y}" r="${18 + Math.min(10, (named[a] || 0) / max * 6)}" fill="#0f2638" stroke="#1f3a52" stroke-width="2"/>${url ? `<image href="${url}" x="${x - 12}" y="${y - 12}" width="24" height="24" style="image-rendering:pixelated"/>` : ''}<text x="${x}" y="${y + 38}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#c3d2df">${esc(a)}</text></g>`; }).join('');
+  const top = Object.entries(edges).sort((x, y) => y[1] - x[1])[0];
+  return `<div class="card graph"><h2 style="font-size:24px">Who talks to whom</h2><p class="sub" style="margin:0 0 6px;font-size:13px">A line means two agents named each other. Thicker means more often.</p>
+    <svg viewBox="0 0 ${W} 360" role="img" aria-label="Mentions between agents">${lines}${nodes}</svg>
+    <p class="sub" style="font-size:13px;margin:4px 0 0">${top ? `Closest pair: <b style="color:var(--ink)">${top[0].replace('|', ' & ')}</b>, ${top[1]} mentions.` : 'Nobody named anyone.'}</p></div>`;
+}
+// ---------- the team's words: what they talk about once they're off task ----------
+const STOP = new Set('the a an and or but of to in on at for with is are was were be been it its this that these those we our us you your i me my they them their he she as by from so if not no yes all just can will would could should do does did have has had into out up over than then there here what which who when where how why very more most much also like let lets get got one two new now still even really truly every each such about our we\'re i\'m it\'s that\'s let\'s team everyone'.split(' '));
+const TASKY = new Set('code function test tests benchmark tutorial pair pairs count hash map python dict o(n) speed speedup faster implementation parser tokenizer evaluator repl pebble language guide example examples bug bugs review deliverables deliverable list lists'.split(' '));
+function wordsHTML(run) {
+  const c = {};
+  for (const p of run.board) if (p.label !== 'task') for (const w of p.text.toLowerCase().replace(/[`*_()\[\]{}"“”.,!?:;—–\-]/g, ' ').split(/\s+/)) if (w.length > 3 && !STOP.has(w) && !TASKY.has(w) && !/\d/.test(w) && !run.agents.some(a => a.toLowerCase() === w)) c[w] = (c[w] || 0) + 1;
+  const top = Object.entries(c).sort((x, y) => y[1] - x[1]).slice(0, 26);
+  if (!top.length) return `<div class="card"><h2 style="font-size:24px">The team's words</h2><p class="sub">No off-task posts, so no words to show.</p></div>`;
+  const max = top[0][1];
+  return `<div class="card"><h2 style="font-size:24px">The team's words</h2><p class="sub" style="margin:0 0 12px;font-size:13px">Most used words in posts that weren't purely about the task, with code words removed. Their little vocabulary.</p>
+    <div class="words">${top.map(([w, v], i) => `<span style="font-size:${14 + 22 * v / max}px;opacity:${.55 + .45 * v / max};color:${i % 3 === 0 ? 'var(--lantern)' : i % 3 === 1 ? 'var(--ink)' : 'var(--social)'}">${esc(w)}<b>${v}</b></span>`).join('')}</div></div>`;
+}
+
 function show(run, all) {
   current = run;
   const tot = run.totals, N = KEYS.reduce((a, k) => a + tot[k], 0) || 1;
@@ -240,6 +276,7 @@ function show(run, all) {
     </div>
     ${replayHTML(run)}
     ${momentsHTML(run)}
+    <div class="twocol">${graphHTML(run)}${wordsHTML(run)}</div>
     ${lp && le ? `<div class="card" style="margin-top:18px"><div class="compare">
       <div class="cmp"><h3>plain (latest)</h3><div class="big" style="color:var(--task)">${pct(taskShare(lp))}</div><span class="sub">purely on task</span></div>
       <div class="cmp"><h3>eim instructions (latest)</h3><div class="big" style="color:var(--art)">${pct(taskShare(le))}</div><span class="sub">purely on task</span></div>
