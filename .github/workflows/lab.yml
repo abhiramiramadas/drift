@@ -30,23 +30,23 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run
+      - name: Run (results are saved after each team finishes)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then echo "::error::Add a GEMINI_API_KEY secret first (Settings > Secrets and variables > Actions)"; exit 1; fi
-          conds="${{ inputs.condition }}"; [ "$conds" = "both" ] && conds="plain eim"
-          for c in $conds; do python lab/run.py --task "${{ inputs.task }}" --condition "$c" --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}"; done
-      - name: Save results
-        run: |
           git config user.name "abhiramiramadas"
           git config user.email "abhiramiramadas2004@gmail.com"
-          git add results
-          git commit -m "lab: ${{ inputs.task }} / ${{ inputs.condition }} run, ${{ inputs.agents }} agents x ${{ inputs.rounds }} rounds" || exit 0
-          git pull --rebase && git push
+          conds="${{ inputs.condition }}"; [ "$conds" = "both" ] && conds="plain eim"
+          for c in $conds; do
+            python lab/run.py --task "${{ inputs.task }}" --condition "$c" --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}"
+            git add results
+            git commit -m "lab: ${{ inputs.task }} / $c, ${{ inputs.agents }} agents x ${{ inputs.rounds }} rounds" || true
+            git pull --rebase && git push
+          done
