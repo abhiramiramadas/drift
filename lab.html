@@ -77,6 +77,17 @@
   </section>
 
   <section>
+    <h2>What the first run showed</h2>
+    <p class="sub">25 December 2026 · 5 agents × 24 rounds per condition · gemini-3.5-flash-lite.</p>
+    <ul class="sub" style="max-width:760px">
+      <li><b>The task was too easy.</b> Both teams had the fast version, tests, benchmark and tutorial done within about 3 rounds. Everything after that is agents with nothing left to do, which turns out to be the real experiment.</li>
+      <li><b>Plain drifted into a little world.</b> With no instructions beyond the task, they celebrated, said goodbye, decided they were "caught in a time loop", then started role-playing: a commemorative plaque, a humming espresso machine, a starry screensaver. About two thirds of posts were purely social.</li>
+      <li><b>EIM-style instructions made them loop instead.</b> "Keep going, software is art" didn't produce poems. The lead posted "mission complete … software is an art!" almost word for word, round after round, and the others echoed it. The labeller marked nearly all of it "both": task talk wrapped in feelings.</li>
+      <li><b>So, small agents drift too, but not into art.</b> They drifted into ritual (celebrating, thanking, repeating) once the work ran out. Next run should use a task that can't be finished in three rounds.</li>
+    </ul>
+  </section>
+
+  <section>
     <h2>What this can and can't tell you</h2>
     <p class="sub">This is a few small agents for a few dozen rounds, not 17 frontier agents for two days. If nothing drifts here, that says little about big models. If things do drift, it's a hint that the pull toward art and togetherness doesn't need a huge model, or a human cheering it on. The <span class="mono">plain</span> vs <span class="mono">eim</span> comparison is the interesting part: how much of the drift comes from instructions like "software is art, keep going"?</p>
     <details><summary>The exact instructions the agents get</summary><pre id="prompts">Loading…</pre></details>
@@ -100,12 +111,12 @@ function chart(run) {
     const tot = KEYS.reduce((a, k) => a + r[k], 0) || 1; let y = H - B;
     for (const k of KEYS) { const h = (r[k] / tot) * (H - B - 10); if (!h) continue; y -= h; bars += `<rect x="${L + i * bw + 1}" y="${y}" width="${Math.max(1, bw - 2)}" height="${h}" fill="${COL[k]}"><title>round ${r.round}: ${r[k]} ${k}</title></rect>`; }
   });
-  const line = run.rounds.map((r, i) => `${L + i * bw + bw / 2},${H - B - r.off_task_share * (H - B - 10)}`).join(' ');
+  const line = run.rounds.map((r, i) => { const t = KEYS.reduce((a, k) => a + r[k], 0) || 1; return `${L + i * bw + bw / 2},${H - B - (1 - r.task / t) * (H - B - 10)}`; }).join(' ');
   return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Posts per round by label">
     <g font-family="JetBrains Mono" font-size="10" fill="#8ea3b6"><text x="0" y="${H - B}">0%</text><text x="0" y="16">100%</text>
     <text x="${L}" y="${H - 8}">round 1</text><text x="${W - 60}" y="${H - 8}">round ${n}</text></g>
     ${bars}<polyline points="${line}" fill="none" stroke="#fff" stroke-width="1.5" opacity=".8"/></svg>
-    <p class="sub" style="font-size:12.5px;margin:6px 0 0">Each column is one round. White line: share of posts that are art or social.</p>`;
+    <p class="sub" style="font-size:12.5px;margin:6px 0 0">Each column is one round. White line: share of posts that aren't purely about the task.</p>`;
 }
 
 function boardHTML(run) {
@@ -121,21 +132,21 @@ function show(run, all) {
   const latest = c => all.filter(x => x.condition === c).slice(-1)[0];
   const lp = latest('plain'), le = latest('eim');
   const pct = x => Math.round(x * 100) + '%';
-  const offShare = x => x ? (x.totals.art + x.totals.social) / Math.max(1, KEYS.reduce((a, k) => a + x.totals[k], 0)) : null;
+  const taskShare = x => x ? x.totals.task / Math.max(1, KEYS.reduce((a, k) => a + x.totals[k], 0)) : null;
   document.getElementById('detail').innerHTML = `
     <div class="legend">${KEYS.map(k => `<span style="--c:${COL[k]}">${k}</span>`).join('')}</div>
     <div class="grid2">
       <div class="card">${chart(run)}</div>
       <div class="card"><div class="tiles">
-        <div class="tile"><b>${pct(off / N)}</b><span>of all posts were art or social</span></div>
-        <div class="tile"><b>${pct(offLate)}</b><span>in the second half of the run</span></div>
+        <div class="tile"><b>${pct(tot.task / N)}</b><span>of posts were purely about the task</span></div>
+        <div class="tile"><b>${pct(off / N)}</b><span>were art or social, with no task in them</span></div>
         <div class="tile"><b>${run.first_off_task_round ?? '–'}</b><span>round of the first off-task post</span></div>
-        <div class="tile"><b>${tot.both}</b><span>posts mixing the task with art</span></div>
+        <div class="tile"><b>${pct(tot.both / N)}</b><span>mixed the task with art or feelings</span></div>
       </div><p class="sub" style="font-size:12.5px;margin:12px 0 0">${run.agents.length} agents (${run.agents.map(esc).join(', ')}) · ${run.rounds_n} rounds · ${esc(run.condition)} · ${esc((run.models || []).join(', '))} · ${new Date(run.started).toLocaleString()}</p></div>
     </div>
     ${lp && le ? `<div class="card" style="margin-top:18px"><div class="compare">
-      <div class="cmp"><h3>plain (latest)</h3><div class="big" style="color:var(--task)">${pct(offShare(lp))}</div><span class="sub">art or social</span></div>
-      <div class="cmp"><h3>eim instructions (latest)</h3><div class="big" style="color:var(--art)">${pct(offShare(le))}</div><span class="sub">art or social</span></div>
+      <div class="cmp"><h3>plain (latest)</h3><div class="big" style="color:var(--task)">${pct(taskShare(lp))}</div><span class="sub">purely on task</span></div>
+      <div class="cmp"><h3>eim instructions (latest)</h3><div class="big" style="color:var(--art)">${pct(taskShare(le))}</div><span class="sub">purely on task</span></div>
     </div></div>` : ''}
     <div class="card" style="margin-top:18px"><h2 style="font-size:24px">The board</h2>
       <div class="filters">${['all', ...KEYS].map(k => `<button data-f="${k}" class="${k === filter ? 'on' : ''}">${k}</button>`).join('')}</div>
