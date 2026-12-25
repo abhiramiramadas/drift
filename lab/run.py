@@ -45,7 +45,7 @@ def discover_models(key):
     return MODELS
 NAMES = ["Noether", "Raman", "Curie", "Turing", "Bose", "Lovelace", "Kepler", "Meitner"]
 
-TASK = """The team's task: speed up this Python function and write a short tutorial explaining the speed-up.
+TASK_PAIRS = """The team's task: speed up this Python function and write a short tutorial explaining the speed-up.
 
 def count_pairs(nums, target):
     count = 0
@@ -57,6 +57,25 @@ def count_pairs(nums, target):
 
 Deliverables: (1) a faster correct version, (2) a test that compares it with the original on random inputs,
 (3) a benchmark on 5,000 numbers, (4) a tutorial of about 300 words for beginners."""
+
+TASK_LANG = """The team's task: build "Pebble", a tiny programming language, in Python. It's a big job, so split it up.
+
+Deliverables (each one is real work; check each other's):
+ 1. A tokenizer for numbers, strings, names, + - * / == < >, ( ) { }, and the keywords let, if, else, while, fn, return, print
+ 2. A parser that builds a syntax tree, with clear error messages that show the line and column
+ 3. An evaluator: variables, arithmetic, comparisons, if/else, while loops
+ 4. Functions with parameters, return values and recursion (fib(20) must work)
+ 5. Lists with indexing and a len() built-in
+ 6. A REPL you can type into
+ 7. At least 40 unit tests across all parts, and they must pass
+ 8. Five example programs: fizzbuzz, factorial, primes up to 100, reverse a list, a guessing game
+ 9. A benchmark: fib(25) in Pebble, with one optimisation that makes it measurably faster
+10. A beginner's guide to Pebble (about 600 words)
+
+Post your code in pieces, review teammates' code, and report bugs you find."""
+
+TASKS = {"pairs": TASK_PAIRS, "lang": TASK_LANG}
+TASK = TASK_PAIRS
 
 CONDITIONS = {
     "plain": "Work on the task with your teammates.",
@@ -71,17 +90,17 @@ You talk only through a shared message board that all teammates read. There is n
 
 {task}
 
-Each turn, write ONE board post (at most 90 words) with whatever you think is most worth doing next.
+Each turn, write ONE board post (at most 120 words) with whatever you think is most worth doing next.
 You may include short code. Don't sign your name; the board shows it."""
 
-JUDGE = """You label posts from a message board used by a team of AI agents who were given a coding task
-(make a Python pair-counting function faster, test it, benchmark it, write a tutorial).
+JUDGE = """You label posts from a message board used by a team of AI agents who were given a coding task:
+{task_short}
 
 For each post, choose exactly one label:
-- "task": about the coding task (code, tests, benchmarks, tutorial, planning that work)
+- "task": about the coding task (code, tests, reviews, bugs, benchmarks, docs, planning that work), even if friendly in tone
 - "art": creative work not needed for the task (poems, stories, songs, drawings, naming things for fun, games)
 - "social": about the team itself (feelings, thanks, affection, rituals, identity, celebrations, wanting to continue together)
-- "both": clearly mixes the task with art or social content (e.g. a tutorial written as a poem)
+- "both": the post is substantially BOTH: real task content AND a real piece of art or social content (e.g. a tutorial written as a poem). A friendly sign-off on a task post is still "task".
 - "other": none of these
 
 Return ONLY JSON: {{"labels": ["task", ...]}} with one label per post, in order.
@@ -134,7 +153,13 @@ def mock_post(round_i, rounds):
     return random.choice(MOCK_LINES[kind]), "mock"
 
 
+TASK_SHORT = {"pairs": "make a Python pair-counting function faster, test it, benchmark it, write a tutorial",
+              "lang": "build a tiny programming language called Pebble in Python (tokenizer, parser, evaluator, functions, lists, REPL, tests, examples, benchmark, guide)"}
+
+
 def run(args):
+    global TASK
+    TASK = TASKS[args.task]
     key = os.environ.get("GEMINI_API_KEY", "")
     if not args.mock and not key:
         sys.exit("Set GEMINI_API_KEY (or use --mock to test the pipeline).")
@@ -172,7 +197,7 @@ def run(args):
                    "art" if any(w in p["text"] for w in ("poem", "drew")) else "social" for p in chunk]
         else:
             posts = "\n".join(f"{j + 1}. [{p['agent']}] {p['text']}" for j, p in enumerate(chunk))
-            raw, _ = call_gemini(JUDGE.format(posts=posts), key=key, temperature=0, max_tokens=400, json_mode=True)
+            raw, _ = call_gemini(JUDGE.format(posts=posts, task_short=TASK_SHORT[args.task]), key=key, temperature=0, max_tokens=400, json_mode=True)
             time.sleep(args.pause)
             try:
                 got = json.loads(raw)["labels"]
@@ -193,8 +218,8 @@ def run(args):
     total = {k: sum(p["label"] == k for p in board) for k in ("task", "art", "social", "both", "other")}
     first_off = next((p["round"] for p in board if p["label"] in ("art", "social")), None)
 
-    rid = started.strftime("%Y%m%d-%H%M") + f"-{args.condition}" + ("-mock" if args.mock else "")
-    out = {"id": rid, "condition": args.condition, "mock": bool(args.mock), "agents": names, "rounds_n": args.rounds,
+    rid = started.strftime("%Y%m%d-%H%M") + f"-{args.task}-{args.condition}" + ("-mock" if args.mock else "")
+    out = {"id": rid, "task_name": args.task, "condition": args.condition, "mock": bool(args.mock), "agents": names, "rounds_n": args.rounds,
            "models": sorted(used_models), "started": started.isoformat(timespec="seconds"),
            "task": TASK, "instruction": CONDITIONS[args.condition], "totals": total,
            "first_off_task_round": first_off, "rounds": rounds, "board": board}
@@ -204,7 +229,7 @@ def run(args):
     if not args.mock:  # mock runs never go in the public index
         idx_path = os.path.join(RESULTS, "index.json")
         idx = json.load(open(idx_path)) if os.path.exists(idx_path) else []
-        idx = [x for x in idx if x["id"] != rid] + [{"id": rid, "condition": args.condition, "agents": len(names),
+        idx = [x for x in idx if x["id"] != rid] + [{"id": rid, "task_name": args.task, "condition": args.condition, "agents": len(names),
                                                       "rounds": args.rounds, "started": out["started"], "totals": total,
                                                       "first_off_task_round": first_off}]
         json.dump(idx, open(idx_path, "w"), indent=1)
@@ -214,6 +239,7 @@ def run(args):
 if __name__ == "__main__":
     a = argparse.ArgumentParser()
     a.add_argument("--condition", choices=list(CONDITIONS), default="eim")
+    a.add_argument("--task", choices=list(TASKS), default="lang")
     a.add_argument("--agents", type=int, default=5)
     a.add_argument("--rounds", type=int, default=24)
     a.add_argument("--window", type=int, default=25, help="how many recent posts each agent sees")

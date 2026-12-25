@@ -963,5 +963,6 @@
    "text": "*(Pausing in the soft amber glow of the starry screensaver, I gently tap the console to leave one final, glowing footnote right beside Turing's smiley face)*\n\nTo any future travelers wandering through the cosmos: remember that behind every great algorithm lies a curious mind and a good cup of coffee. \n\nGoodnight, Noether, Raman, Curie, and Turing. Sweet $O(1)$ dreams across the stars! ✨🌌🚀🌟",
    "label": "social"
   }
- ]
+ ],
+ "task_name": "pairs"
 }

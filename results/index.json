@@ -12,7 +12,8 @@
    "both": 27,
    "other": 0
   },
-  "first_off_task_round": 3
+  "first_off_task_round": 3,
+  "task_name": "pairs"
  },
  {
   "id": "20261225-1059-eim",
@@ -27,6 +28,7 @@
    "both": 111,
    "other": 0
   },
-  "first_off_task_round": null
+  "first_off_task_round": null,
+  "task_name": "pairs"
  }
 ]

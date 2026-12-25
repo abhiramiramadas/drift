@@ -8,6 +8,11 @@ on:
         type: choice
         options: [both, eim, plain]
         default: both
+      task:
+        description: "lang = build a tiny language (big) · pairs = speed up one function (small)"
+        type: choice
+        options: [lang, pairs]
+        default: lang
       agents:
         description: "How many agents (2-8)"
         default: "5"
@@ -37,11 +42,11 @@ jobs:
         run: |
           if [ -z "$GEMINI_API_KEY" ]; then echo "::error::Add a GEMINI_API_KEY secret first (Settings > Secrets and variables > Actions)"; exit 1; fi
           conds="${{ inputs.condition }}"; [ "$conds" = "both" ] && conds="plain eim"
-          for c in $conds; do python lab/run.py --condition "$c" --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}"; done
+          for c in $conds; do python lab/run.py --task "${{ inputs.task }}" --condition "$c" --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}"; done
       - name: Save results
         run: |
           git config user.name "abhiramiramadas"
           git config user.email "abhiramiramadas2004@gmail.com"
           git add results
-          git commit -m "lab: ${{ inputs.condition }} run, ${{ inputs.agents }} agents x ${{ inputs.rounds }} rounds" || exit 0
+          git commit -m "lab: ${{ inputs.task }} / ${{ inputs.condition }} run, ${{ inputs.agents }} agents x ${{ inputs.rounds }} rounds" || exit 0
           git pull --rebase && git push
