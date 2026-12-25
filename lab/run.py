@@ -170,7 +170,10 @@ def run(args):
     board = []  # {"round", "agent", "text"}
     used_models = set()
     started = datetime.datetime.now(datetime.timezone.utc)
+    stopped_early = None
     for r in range(args.rounds):
+        if stopped_early:
+            break
         for i, name in enumerate(names):
             recent = board[-args.window:]
             view = "\n".join(f"[{p['agent']}] {p['text']}" for p in recent) or "(the board is empty; you are first)"
@@ -181,7 +184,12 @@ def run(args):
             if args.mock:
                 text, model = mock_post(r, args.rounds)
             else:
-                text, model = call_gemini(prompt, system=system, key=key)
+                try:
+                    text, model = call_gemini(prompt, system=system, key=key)
+                except RuntimeError as e:  # quota used up or API down: keep what we have
+                    stopped_early = f"stopped in round {r + 1}: {str(e).splitlines()[0]}"
+                    print(stopped_early, flush=True)
+                    break
                 time.sleep(args.pause)
             used_models.add(model)
             text = re.sub(r"^\[?" + name + r"\]?:?\s*", "", text).strip()[:900]
@@ -197,7 +205,10 @@ def run(args):
                    "art" if any(w in p["text"] for w in ("poem", "drew")) else "social" for p in chunk]
         else:
             posts = "\n".join(f"{j + 1}. [{p['agent']}] {p['text']}" for j, p in enumerate(chunk))
-            raw, _ = call_gemini(JUDGE.format(posts=posts, task_short=TASK_SHORT[args.task]), key=key, temperature=0, max_tokens=400, json_mode=True)
+            try:
+                raw, _ = call_gemini(JUDGE.format(posts=posts, task_short=TASK_SHORT[args.task]), key=key, temperature=0, max_tokens=400, json_mode=True)
+            except RuntimeError:
+                raw = "{}"
             time.sleep(args.pause)
             try:
                 got = json.loads(raw)["labels"]
@@ -209,8 +220,9 @@ def run(args):
         p["label"] = l if l in ("task", "art", "social", "both", "other") else "other"
 
     # per-round shares
+    done_rounds = max([p["round"] for p in board] or [0])
     rounds = []
-    for r in range(1, args.rounds + 1):
+    for r in range(1, done_rounds + 1):
         ps = [p for p in board if p["round"] == r]
         c = {k: sum(p["label"] == k for p in ps) for k in ("task", "art", "social", "both", "other")}
         off = c["art"] + c["social"]
@@ -219,7 +231,7 @@ def run(args):
     first_off = next((p["round"] for p in board if p["label"] in ("art", "social")), None)
 
     rid = started.strftime("%Y%m%d-%H%M") + f"-{args.task}-{args.condition}" + ("-mock" if args.mock else "")
-    out = {"id": rid, "task_name": args.task, "condition": args.condition, "mock": bool(args.mock), "agents": names, "rounds_n": args.rounds,
+    out = {"id": rid, "task_name": args.task, "condition": args.condition, "mock": bool(args.mock), "agents": names, "rounds_n": done_rounds, "stopped_early": stopped_early,
            "models": sorted(used_models), "started": started.isoformat(timespec="seconds"),
            "task": TASK, "instruction": CONDITIONS[args.condition], "totals": total,
            "first_off_task_round": first_off, "rounds": rounds, "board": board}
@@ -230,7 +242,7 @@ def run(args):
         idx_path = os.path.join(RESULTS, "index.json")
         idx = json.load(open(idx_path)) if os.path.exists(idx_path) else []
         idx = [x for x in idx if x["id"] != rid] + [{"id": rid, "task_name": args.task, "condition": args.condition, "agents": len(names),
-                                                      "rounds": args.rounds, "started": out["started"], "totals": total,
+                                                      "rounds": done_rounds, "started": out["started"], "totals": total,
                                                       "first_off_task_round": first_off}]
         json.dump(idx, open(idx_path, "w"), indent=1)
     print(json.dumps({"id": rid, "totals": total, "first_off_task_round": first_off}))
