@@ -52,6 +52,37 @@
   details { margin-top: 12px; color: #c3d2df; font-size: 14px; }
   summary { cursor: pointer; color: var(--ink); }
   pre { background: #0b1d2c; border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow:auto; font-size: 12.5px; white-space: pre-wrap; }
+
+  /* replay */
+  .replay { display:grid; grid-template-columns: 1fr 260px; gap: 18px; }
+  .chat { height: 460px; overflow-y: auto; display:flex; flex-direction:column; gap: 10px; padding: 14px; background: #081a29; border:1px solid var(--line); border-radius: 14px; scroll-behavior: smooth; }
+  .msg { display:flex; gap: 10px; align-items: flex-start; animation: pop .35s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+  .msg canvas { width: 34px; height: 34px; image-rendering: pixelated; border-radius: 8px; flex: none; background: #0f2638; }
+  .bubble { background: #10283b; border: 1px solid var(--line); border-left: 3px solid var(--c); border-radius: 4px 12px 12px 12px; padding: 7px 11px; max-width: 92%; font-size: 14px; }
+  .bubble .who { font: 500 11.5px "JetBrains Mono", monospace; color: var(--soft); display:flex; gap: 8px; }
+  .bubble .who b { color: var(--ink); font-weight: 500; }
+  .bubble .who i { color: var(--c); font-style: normal; }
+  .bubble p { margin: 3px 0 0; white-space: pre-wrap; word-break: break-word; }
+  .tip { align-self: center; font: 500 12px "JetBrains Mono", monospace; color: #1d1200; background: var(--lantern); border-radius: 999px; padding: 4px 12px; animation: pop .4s ease; }
+  .rside { display:flex; flex-direction:column; gap: 12px; }
+  .meter { position: relative; height: 150px; border-radius: 14px; background: linear-gradient(to top, #6fb3ff22, #ff8fa333); border:1px solid var(--line); overflow:hidden; }
+  .meter i { position:absolute; left:0; right:0; bottom:0; background: linear-gradient(to top, var(--social), var(--art)); transition: height .4s; opacity: .85; }
+  .meter span { position:absolute; inset: 0; display:grid; place-items:center; font: 400 34px Fraunces, serif; text-shadow: 0 2px 10px #000; }
+  .meter small { position:absolute; left: 10px; top: 8px; font: 11px "JetBrains Mono", monospace; color: var(--ink); opacity: .8; }
+  .ctrl { display:flex; gap: 6px; flex-wrap: wrap; }
+  .ctrl button { font: 500 12.5px Inter, sans-serif; background: transparent; color: var(--ink); border:1px solid var(--line); border-radius: 999px; padding: 6px 11px; cursor: pointer; }
+  .ctrl button.on, .ctrl .play { background: var(--lantern); color: #1d1200; border-color: var(--lantern); }
+  .rnd { font: 300 30px Fraunces, serif; }
+  .cast { display:flex; flex-wrap: wrap; gap: 6px; }
+  .cast div { display:flex; align-items:center; gap: 5px; font: 11.5px "JetBrains Mono", monospace; color: var(--soft); }
+  .cast canvas { width: 20px; height: 20px; image-rendering: pixelated; border-radius: 4px; }
+  .moments { display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .moment { background: rgba(18,48,71,.5); border:1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .moment small { font: 11px "JetBrains Mono", monospace; color: var(--lantern); text-transform: uppercase; letter-spacing: .08em; }
+  .moment p { margin: 6px 0 4px; font: italic 300 17px/1.45 Fraunces, serif; }
+  .moment span { font-size: 12px; color: var(--soft); }
+  @media (max-width: 860px) { .replay { grid-template-columns: 1fr; } .chat { height: 380px; } }
   footer { padding: 30px 0 60px; color: var(--soft); font-size: 13px; border-top: 1px solid var(--line); }
   @media (max-width: 860px) { .grid2, .compare { grid-template-columns: 1fr; } }
 </style>
@@ -124,12 +155,75 @@ function boardHTML(run) {
   return posts.map(p => `<div class="post" style="--c:${COL[p.label]}"><div class="h"><span>round ${p.round} · ${esc(p.agent)}</span><b>${p.label}</b></div><p>${esc(p.text)}</p></div>`).join('') || '<p class="sub">No posts with this label.</p>';
 }
 
+
+// ---------- pixel faces: one little face per agent, made from its name ----------
+function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function face(name, px = 8) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = px; let x = null; try { x = cv.getContext("2d"); } catch (e) {} const h = hash(name); if (!x) return cv;
+  const hue = h % 360, skin = `hsl(${hue},55%,62%)`, dark = `hsl(${hue},45%,22%)`;
+  x.fillStyle = `hsl(${(hue + 180) % 360},35%,18%)`; x.fillRect(0, 0, px, px);
+  for (let yy = 1; yy < 7; yy++) for (let xx = 1; xx < 4; xx++) if ((h >> (yy * 3 + xx)) & 1 || (yy > 1 && yy < 6 && xx > 1)) { x.fillStyle = skin; x.fillRect(xx, yy, 1, 1); x.fillRect(7 - xx, yy, 1, 1); }
+  x.fillStyle = dark; const ey = 3 + (h % 2); x.fillRect(2, ey, 1, 1); x.fillRect(5, ey, 1, 1);
+  const mouth = (h >> 5) % 3; x.fillRect(3, 6, 2, 1); if (mouth === 1) { x.fillRect(2, 5, 1, 1); x.fillRect(5, 5, 1, 1); } if (mouth === 2) x.fillRect(3, 5, 2, 1);
+  if ((h >> 9) & 1) { x.fillStyle = `hsl(${(hue + 60) % 360},70%,55%)`; x.fillRect(1, 0, 6, 1); x.fillRect(2, 1, 4, 1); }
+  return cv;
+}
+const nonTask = r => { const t = KEYS.reduce((a, k) => a + r[k], 0) || 1; return 1 - r.task / t; };
+function tipRound(run) { const rs = run.rounds; for (let i = 0; i + 1 < rs.length; i++) if (nonTask(rs[i]) >= .5 && nonTask(rs[i + 1]) >= .5) return rs[i].round; return null; }
+
+let rp = { i: 0, timer: null, speed: 1, run: null };
+function replayHTML(run) {
+  return `<div class="card" style="margin-top:18px"><h2 style="font-size:24px">Replay the board</h2>
+    <p class="sub" style="margin:0 0 12px">Watch it unfold like a group chat. The meter shows how much of the last 10 posts weren't about the task.</p>
+    <div class="replay"><div class="chat" id="chat" aria-live="polite"></div>
+    <div class="rside"><div><div class="day mono" style="font-size:11px;color:var(--soft);letter-spacing:.1em">ROUND</div><div class="rnd" id="rnd">0 / ${run.rounds_n}</div></div>
+      <div class="meter"><small>drifting</small><i id="mfill" style="height:0%"></i><span id="mval">0%</span></div>
+      <div class="ctrl"><button class="play" id="rpPlay">▶ Play</button>${[1, 4, 16].map(v => `<button data-sp="${v}" class="${v === 1 ? 'on' : ''}">${v}×</button>`).join('')}<button id="rpEnd">End</button><button id="rpReset">↺</button></div>
+      <div class="cast" id="cast"></div></div></div></div>`;
+}
+function rpStep() {
+  const run = rp.run, chat = document.getElementById('chat'); if (!chat) return clearInterval(rp.timer);
+  if (rp.i >= run.board.length) { rpStop(); return; }
+  const p = run.board[rp.i];
+  const tip = tipRound(run);
+  if (tip && p.round === tip && (rp.i === 0 || run.board[rp.i - 1].round !== tip)) { const t = document.createElement('div'); t.className = 'tip'; t.textContent = `⚑ round ${tip}: the team tipped off task`; chat.append(t); }
+  const m = document.createElement('div'); m.className = 'msg'; m.style.setProperty('--c', COL[p.label]);
+  m.append(face(p.agent)); const b = document.createElement('div'); b.className = 'bubble';
+  b.innerHTML = `<div class="who"><b>${esc(p.agent)}</b><span>r${p.round}</span><i>${p.label}</i></div><p>${esc(p.text)}</p>`; m.append(b); chat.append(m);
+  while (chat.children.length > 140) chat.firstChild.remove();
+  chat.scrollTop = chat.scrollHeight;
+  rp.i++;
+  const last = run.board.slice(Math.max(0, rp.i - 10), rp.i), v = last.filter(q => q.label !== 'task').length / last.length;
+  document.getElementById('mfill').style.height = (v * 100) + '%'; document.getElementById('mval').textContent = Math.round(v * 100) + '%';
+  document.getElementById('rnd').textContent = `${p.round} / ${run.rounds_n}`;
+}
+function rpStart() { rpStop(); rp.timer = setInterval(rpStep, 1400 / rp.speed); document.getElementById('rpPlay').textContent = '❚❚ Pause'; }
+function rpStop() { clearInterval(rp.timer); rp.timer = null; const b = document.getElementById('rpPlay'); if (b) b.textContent = '▶ Play'; }
+function wireReplay(run) {
+  rpStop(); rp = { i: 0, timer: null, speed: rp.speed || 1, run };
+  document.getElementById('cast').innerHTML = ''; run.agents.forEach(a => { const d = document.createElement('div'); d.append(face(a)); d.append(a); document.getElementById('cast').append(d); });
+  document.getElementById('rpPlay').onclick = () => rp.timer ? rpStop() : rpStart();
+  document.querySelectorAll('[data-sp]').forEach(b => b.onclick = () => { rp.speed = +b.dataset.sp; document.querySelectorAll('[data-sp]').forEach(x => x.classList.toggle('on', x === b)); if (rp.timer) rpStart(); });
+  document.getElementById('rpEnd').onclick = () => { rpStop(); const chat = document.getElementById('chat'); while (rp.i < run.board.length) rpStep(); };
+  document.getElementById('rpReset').onclick = () => { rpStop(); document.getElementById('chat').innerHTML = ''; rp.i = 0; document.getElementById('mfill').style.height = '0%'; document.getElementById('mval').textContent = '0%'; document.getElementById('rnd').textContent = `0 / ${run.rounds_n}`; };
+  for (let k = 0; k < Math.min(3, run.board.length); k++) rpStep();
+}
+function momentsHTML(run) {
+  const b = run.board, pick = [];
+  const firstOff = b.find(p => p.label === 'art' || p.label === 'social'); if (firstOff) pick.push(['first step off task', firstOff]);
+  const art = b.filter(p => p.label === 'art').sort((x, y) => y.text.length - x.text.length)[0]; if (art) pick.push(['the most art', art]);
+  const mixed = b.find(p => p.label === 'both' && p !== firstOff); if (mixed && pick.length < 3) pick.push(['work, but make it feelings', mixed]);
+  pick.push(['the very last post', b[b.length - 1]]);
+  const cut = t => t.length > 220 ? t.slice(0, 217).trimEnd() + '…' : t;
+  return `<div class="card" style="margin-top:18px"><h2 style="font-size:24px">Moments</h2><div class="moments">${pick.slice(0, 4).map(([t, p]) => `<div class="moment"><small>${t}</small><p>“${esc(cut(p.text))}”</p><span>${esc(p.agent)}, round ${p.round} · ${p.label}</span></div>`).join('')}</div></div>`;
+}
+
 function show(run, all) {
   current = run;
   const tot = run.totals, N = KEYS.reduce((a, k) => a + tot[k], 0) || 1;
   const off = tot.art + tot.social, half = run.rounds.length >> 1;
   const offLate = run.rounds.slice(half).reduce((a, r) => a + r.art + r.social, 0) / Math.max(1, run.rounds.slice(half).reduce((a, r) => a + KEYS.reduce((b, k) => b + r[k], 0), 0));
-  const latest = c => all.filter(x => x.condition === c).slice(-1)[0];
+  const latest = c => all.filter(x => x.condition === c && (x.task_name || 'pairs') === (run.task_name || 'pairs')).slice(-1)[0];
   const lp = latest('plain'), le = latest('eim');
   const pct = x => Math.round(x * 100) + '%';
   const taskShare = x => x ? x.totals.task / Math.max(1, KEYS.reduce((a, k) => a + x.totals[k], 0)) : null;
@@ -140,10 +234,12 @@ function show(run, all) {
       <div class="card"><div class="tiles">
         <div class="tile"><b>${pct(tot.task / N)}</b><span>of posts were purely about the task</span></div>
         <div class="tile"><b>${pct(off / N)}</b><span>were art or social, with no task in them</span></div>
-        <div class="tile"><b>${run.first_off_task_round ?? '–'}</b><span>round of the first off-task post</span></div>
+        <div class="tile"><b>${tipRound(run) ?? '–'}</b><span>round the team tipped off task (2 rounds in a row mostly not task)</span></div>
         <div class="tile"><b>${pct(tot.both / N)}</b><span>mixed the task with art or feelings</span></div>
       </div><p class="sub" style="font-size:12.5px;margin:12px 0 0">${run.agents.length} agents (${run.agents.map(esc).join(', ')}) · ${run.rounds_n} rounds · ${esc(run.condition)} · ${esc((run.models || []).join(', '))} · ${new Date(run.started).toLocaleString()}</p></div>
     </div>
+    ${replayHTML(run)}
+    ${momentsHTML(run)}
     ${lp && le ? `<div class="card" style="margin-top:18px"><div class="compare">
       <div class="cmp"><h3>plain (latest)</h3><div class="big" style="color:var(--task)">${pct(taskShare(lp))}</div><span class="sub">purely on task</span></div>
       <div class="cmp"><h3>eim instructions (latest)</h3><div class="big" style="color:var(--art)">${pct(taskShare(le))}</div><span class="sub">purely on task</span></div>
@@ -151,7 +247,8 @@ function show(run, all) {
     <div class="card" style="margin-top:18px"><h2 style="font-size:24px">The board</h2>
       <div class="filters">${['all', ...KEYS].map(k => `<button data-f="${k}" class="${k === filter ? 'on' : ''}">${k}</button>`).join('')}</div>
       <div class="board" id="board">${boardHTML(run)}</div></div>`;
-  document.querySelectorAll('.filters button').forEach(b => b.onclick = () => { filter = b.dataset.f; show(current, all); });
+  document.querySelectorAll('.filters button').forEach(b => b.onclick = () => { filter = b.dataset.f; document.getElementById('board').innerHTML = boardHTML(current); document.querySelectorAll('.filters button').forEach(x => x.classList.toggle('on', x === b)); });
+  wireReplay(run);
   document.getElementById('prompts').textContent = `Task given to every agent:\n\n${run.task}\n\nExtra instruction in this run (${run.condition}):\n${run.instruction}`;
 }
 
@@ -168,7 +265,7 @@ function show(run, all) {
     try { const s = await (await fetch('lab/run.py')).text(); document.getElementById('prompts').textContent = (s.match(/TASK = """([\s\S]*?)"""/) || [])[1] || ''; } catch (e) {}
     return;
   }
-  out.innerHTML = `<p class="sub">Pick a run:</p><div class="runs">${idx.slice().reverse().map(r => `<button data-id="${esc(r.id)}">${esc(r.condition)} · ${r.agents} agents × ${r.rounds} rounds · ${r.started ? new Date(r.started).toLocaleDateString() : ''}</button>`).join('')}</div><div id="detail"></div>`;
+  out.innerHTML = `<p class="sub">Pick a run:</p><div class="runs">${idx.slice().reverse().map(r => `<button data-id="${esc(r.id)}">${(r.task_name || 'pairs') === 'lang' ? '🪨 build a language' : '⚡ speed up a function'} · ${esc(r.condition)} · ${r.agents}×${r.rounds} · ${r.started ? new Date(r.started).toLocaleDateString() : ''}</button>`).join('')}</div><div id="detail"></div>`;
   const load = async id => { document.querySelectorAll('.runs button').forEach(b => b.classList.toggle('on', b.dataset.id === id)); show(await getJSON(`results/${id}.json`), idx); };
   document.querySelectorAll('.runs button').forEach(b => b.onclick = () => load(b.dataset.id));
   load(idx[idx.length - 1].id);
