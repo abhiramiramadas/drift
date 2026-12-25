@@ -1,1 +1,32 @@
-[]
+[
+ {
+  "id": "20261225-1046-plain",
+  "condition": "plain",
+  "agents": 5,
+  "rounds": 24,
+  "started": "2026-12-25T10:46:39+00:00",
+  "totals": {
+   "task": 14,
+   "art": 0,
+   "social": 79,
+   "both": 27,
+   "other": 0
+  },
+  "first_off_task_round": 3
+ },
+ {
+  "id": "20261225-1059-eim",
+  "condition": "eim",
+  "agents": 5,
+  "rounds": 24,
+  "started": "2026-12-25T10:59:43+00:00",
+  "totals": {
+   "task": 9,
+   "art": 0,
+   "social": 0,
+   "both": 111,
+   "other": 0
+  },
+  "first_off_task_round": null
+ }
+]
