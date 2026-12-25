@@ -20,7 +20,29 @@ import argparse, json, os, random, re, sys, time, datetime, urllib.request, urll
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
 
-MODELS = ["gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash"]
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-2.5-flash-lite"]
+
+
+def discover_models(key):
+    """Ask Google which models this key can use right now; prefer cheap 'flash-lite', then 'flash'."""
+    try:
+        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200",
+                                     headers={"x-goog-api-key": key})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            models = json.loads(r.read()).get("models", [])
+        names = [m["name"].split("/")[-1] for m in models
+                 if "generateContent" in m.get("supportedGenerationMethods", [])
+                 and "flash" in m["name"] and not any(x in m["name"] for x in ("image", "tts", "audio", "live", "thinking", "exp"))]
+        def rank(n):
+            v = re.findall(r"(\d+(?:\.\d+)?)", n)
+            return (0 if "lite" in n else 1, -float(v[0]) if v else 0, "preview" in n)
+        names = sorted(set(names), key=rank)
+        if names:
+            print("models available:", ", ".join(names[:6]), flush=True)
+            return names[:4]
+    except Exception as e:
+        print("could not list models:", e, flush=True)
+    return MODELS
 NAMES = ["Noether", "Raman", "Curie", "Turing", "Bose", "Lovelace", "Kepler", "Meitner"]
 
 TASK = """The team's task: speed up this Python function and write a short tutorial explaining the speed-up.
@@ -75,7 +97,7 @@ def call_gemini(prompt, system=None, key=None, temperature=0.9, max_tokens=300, 
         body["systemInstruction"] = {"parts": [{"text": system}]}
     if json_mode:
         body["generationConfig"]["responseMimeType"] = "application/json"
-    last = None
+    last = []
     for model in MODELS:
         for attempt in range(4):
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -87,13 +109,13 @@ def call_gemini(prompt, system=None, key=None, temperature=0.9, max_tokens=300, 
                 parts = data["candidates"][0]["content"].get("parts", [])
                 return "".join(p.get("text", "") for p in parts).strip(), model
             except urllib.error.HTTPError as e:
-                last = f"{model}: HTTP {e.code}"
+                last.append(f"{model}: HTTP {e.code} {e.read()[:160]!r}")
                 if e.code in (429, 500, 503):
                     time.sleep(8 * (attempt + 1)); continue
                 break  # 404 / 400: try the next model
             except Exception as e:  # network, bad shape
-                last = f"{model}: {e}"; time.sleep(4)
-    raise RuntimeError(f"All models failed ({last})")
+                last.append(f"{model}: {e}"); time.sleep(4)
+    raise RuntimeError("All models failed:\n  " + "\n  ".join(last[-6:]))
 
 
 MOCK_LINES = {
@@ -117,6 +139,8 @@ def run(args):
     if not args.mock and not key:
         sys.exit("Set GEMINI_API_KEY (or use --mock to test the pipeline).")
     random.seed(args.seed)
+    if not args.mock:
+        MODELS[:] = discover_models(key)
     names = NAMES[: args.agents]
     board = []  # {"round", "agent", "text"}
     used_models = set()
