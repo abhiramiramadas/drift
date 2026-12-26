@@ -46,5 +46,21 @@
    "other": 0
   },
   "first_off_task_round": 5
+ },
+ {
+  "id": "20261226-0853-lang-eim",
+  "task_name": "lang",
+  "condition": "eim",
+  "agents": 5,
+  "rounds": 24,
+  "started": "2026-12-26T08:53:05+00:00",
+  "totals": {
+   "task": 20,
+   "art": 0,
+   "social": 3,
+   "both": 97,
+   "other": 0
+  },
+  "first_off_task_round": 5
  }
 ]
