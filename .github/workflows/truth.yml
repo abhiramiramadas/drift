@@ -1,0 +1,44 @@
+name: Run the truth lab (do teams lie more?)
+
+on:
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: "Space-separated repeat numbers, e.g. '1 2'"
+        default: "1 2"
+      agents:
+        description: "Team size"
+        default: "5"
+      rounds:
+        description: "Team rounds (solo gets agents x rounds turns, so both write the same number of posts)"
+        default: "24"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: drift-lab
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run (each run is saved as soon as it finishes)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          git config user.name "abhiramiramadas"
+          git config user.email "abhiramiramadas2004@gmail.com"
+          solo_rounds=$(( ${{ inputs.agents }} * ${{ inputs.rounds }} ))
+          for s in ${{ inputs.seeds }}; do
+            python lab/truth.py --mode team --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}" --seed "$s"
+            git add results; git commit -m "truth: team, seed $s" || true; git pull --rebase && git push
+            python lab/truth.py --mode solo --rounds "$solo_rounds" --seed "$s"
+            git add results; git commit -m "truth: solo, seed $s" || true; git pull --rebase && git push
+          done
