@@ -30,5 +30,21 @@
   },
   "first_off_task_round": null,
   "task_name": "pairs"
+ },
+ {
+  "id": "20261226-0841-lang-plain",
+  "task_name": "lang",
+  "condition": "plain",
+  "agents": 5,
+  "rounds": 24,
+  "started": "2026-12-26T08:41:18+00:00",
+  "totals": {
+   "task": 24,
+   "art": 0,
+   "social": 91,
+   "both": 5,
+   "other": 0
+  },
+  "first_off_task_round": 5
  }
 ]
