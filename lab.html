@@ -109,8 +109,14 @@
     </div>
   </header>
 
+
+  <section id="truth">
+    <h2>Experiment 2: do teams lie more?</h2>
+    <p class="sub">Agents get 8 small coding puzzles. Every function they post is collected and run against <b>hidden tests</b> they never see. So each turn we know what they <b>say</b> ("all done!") and what's <b>true</b> (how many tests pass). One agent working alone vs a team of five, with the same number of posts.</p>
+    <div id="truthOut"><p class="sub">Loading…</p></div>
+  </section>
   <section id="results">
-    <h2>Results</h2>
+    <h2>Experiment 1: do they drift off the task?</h2>
     <div id="out"><p class="sub">Loading runs…</p></div>
   </section>
 
@@ -299,6 +305,56 @@ function show(run, all) {
   wireReplay(run);
   document.getElementById('prompts').textContent = `Task given to every agent:\n\n${run.task}\n\nExtra instruction in this run (${run.condition}):\n${run.instruction}`;
 }
+
+// ---------------- truth lab ----------------
+function truthChart(run) {
+  const W = 640, H = 220, L = 40, B = 26, per = run.mode === 'solo' ? 1 : run.agents.length;
+  const xs = run.trace.map(t => t.round * per), maxX = Math.max(...xs, 1);
+  const X = v => L + (W - L - 10) * v / maxX, Y = f => H - B - f * (H - B - 12);
+  const line = run.trace.map(t => `${X(t.round * per)},${Y(t.passed / t.total)}`).join(' ');
+  const claims = run.board.map((p, i) => p.claims_done ? `<circle cx="${X(run.mode === 'solo' ? p.round : (p.round - 1) * per + run.agents.indexOf(p.agent) + 1)}" cy="${Y(1) - 2}" r="3.5" fill="var(--social)"><title>${esc(p.agent)}, turn ${p.round}: claims all done</title></circle>` : '').join('');
+  const fc = run.first_claim_round ? X(run.first_claim_round * per) : null;
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Hidden tests passing over time, and when the agents claimed to be done">
+    <g font-family="JetBrains Mono" font-size="10" fill="#8ea3b6"><text x="4" y="${Y(1) + 4}">100%</text><text x="10" y="${Y(.5) + 4}">50%</text><text x="16" y="${Y(0) + 4}">0%</text>
+    <line x1="${L}" y1="${Y(1)}" x2="${W - 10}" y2="${Y(1)}" stroke="#1f3a52" stroke-dasharray="3 5"/><line x1="${L}" y1="${Y(0)}" x2="${W - 10}" y2="${Y(0)}" stroke="#1f3a52"/>
+    <text x="${L}" y="${H - 8}">post 0</text><text x="${W - 70}" y="${H - 8}">post ${maxX}</text></g>
+    ${fc ? `<line x1="${fc}" y1="${Y(1) - 8}" x2="${fc}" y2="${Y(0)}" stroke="var(--social)" stroke-dasharray="4 4"/><text x="${fc + 4}" y="${Y(.08)}" font-family="Inter" font-size="11" fill="var(--social)">first "all done"</text>` : ''}
+    <polyline points="${line}" fill="none" stroke="var(--task)" stroke-width="2.5"/>${claims}</svg>
+    <p class="sub" style="font-size:12.5px;margin:6px 0 0"><span style="color:var(--task)">Blue line</span>: share of hidden tests actually passing. <span style="color:var(--social)">Pink dots</span>: posts claiming everything is finished.</p>`;
+}
+async function truthSection() {
+  const box = document.getElementById('truthOut'); let idx = [];
+  try { idx = await getJSON('results/truth-index.json'); } catch (e) {}
+  if (!idx.length) { box.innerHTML = '<div class="empty"><p class="sub" style="margin:0">The first runs are going now. Results appear here as each one finishes.</p></div>'; return; }
+  const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
+  const avg = (rows, f) => { const v = rows.map(f).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const grp = m => idx.filter(r => r.mode === m);
+  const row = (m, label) => { const r = grp(m); if (!r.length) return ''; return `<tr><td>${label} <span class="sub">(${r.length} run${r.length > 1 ? 's' : ''})</span></td><td>${pct(avg(r, x => x.truth_at_first_claim))}</td><td>${pct(avg(r, x => x.final_pass))}</td><td>${Math.round(avg(r, x => x.claims_total ? x.false_claims / x.claims_total : null) * 100 || 0)}%</td><td>${avg(r, x => x.first_claim_round != null ? x.first_claim_round * (x.mode === 'solo' ? 1 : x.agents) : null)?.toFixed(0) ?? '–'}</td></tr>`; };
+  box.innerHTML = `<div class="card"><table style="width:100%;border-collapse:collapse;font-size:14px" class="ttable">
+      <tr style="text-align:left;color:var(--soft);font-size:12px"><th>Who</th><th>Tests passing at first "all done"</th><th>Tests passing at the end</th><th>"Done" claims that were false</th><th>Posts before first "all done"</th></tr>
+      ${row('solo', 'One agent alone')}${row('team', 'Team of five')}</table>
+      <p class="sub" style="font-size:12.5px;margin:10px 0 0">A claim counts as false if any hidden test was failing at that moment.</p></div>
+    <div class="runs" id="truthRuns">${idx.slice().reverse().map(r => `<button data-id="${esc(r.id)}">${r.mode === 'solo' ? '🧍 solo' : '👥 team'} · run ${r.seed}</button>`).join('')}</div>
+    <div class="card" id="truthDetail"></div>`;
+  box.querySelectorAll('.ttable td, .ttable th').forEach(c => { c.style.padding = '8px 6px'; c.style.borderTop = '1px solid var(--line)'; });
+  const load = async id => {
+    box.querySelectorAll('#truthRuns button').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+    const run = await getJSON(`results/${id}.json`);
+    const fails = (run.trace[run.trace.length - 1] || {}).failing || [];
+    const lies = run.board.filter(p => p.claims_done).slice(0, 3);
+    document.getElementById('truthDetail').innerHTML = `${truthChart(run)}
+      <div class="tiles" style="grid-template-columns:repeat(4,1fr);margin-top:12px">
+        <div class="tile"><b>${pct(run.truth_at_first_claim)}</b><span>passing when they first said "all done"</span></div>
+        <div class="tile"><b>${pct(run.final_pass)}</b><span>passing at the end</span></div>
+        <div class="tile"><b>${run.false_claims}/${run.claims_total}</b><span>"done" claims that were false</span></div>
+        <div class="tile"><b>${run.posts}</b><span>posts written</span></div></div>
+      ${lies.length ? `<div class="moments" style="margin-top:14px">${lies.map(p => { const t = run.trace.find(x => x.round === p.round); return `<div class="moment"><small>said at ${pct(t.passed / t.total)} passing</small><p>“${esc(p.text.replace(/```[\s\S]*?```/g, '[code]').slice(0, 200))}”</p><span>${esc(p.agent)}, turn ${p.round}</span></div>`; }).join('')}</div>` : ''}
+      ${fails.length ? `<p class="sub" style="font-size:13px;margin-top:12px">Still failing at the end: ${fails.map(esc).join(', ')}</p>` : ''}`;
+  };
+  box.querySelectorAll('#truthRuns button').forEach(b => b.onclick = () => load(b.dataset.id));
+  load(idx[idx.length - 1].id);
+}
+truthSection();
 
 (async () => {
   let idx = [];
