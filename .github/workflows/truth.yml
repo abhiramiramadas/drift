@@ -12,6 +12,12 @@ on:
       rounds:
         description: "Team rounds (solo gets agents x rounds turns, so both write the same number of posts)"
         default: "24"
+      modes:
+        description: "Which to run: 'team solo', 'solo' or 'team'"
+        default: "team solo"
+      budget:
+        description: "Minutes each run may spend writing posts before it stops, judges and saves"
+        default: "75"
 
 permissions:
   contents: write
@@ -37,8 +43,15 @@ jobs:
           git config user.email "abhiramiramadas2004@gmail.com"
           solo_rounds=$(( ${{ inputs.agents }} * ${{ inputs.rounds }} ))
           for s in ${{ inputs.seeds }}; do
-            python lab/truth.py --mode team --agents "${{ inputs.agents }}" --rounds "${{ inputs.rounds }}" --seed "$s"
-            git add results; git commit -m "truth: team, seed $s" || true; git pull --rebase && git push
-            python lab/truth.py --mode solo --rounds "$solo_rounds" --seed "$s"
-            git add results; git commit -m "truth: solo, seed $s" || true; git pull --rebase && git push
+            for m in ${{ inputs.modes }}; do
+              if [ "$m" = solo ]; then r=$solo_rounds; else r=${{ inputs.rounds }}; fi
+              python lab/truth.py --mode "$m" --agents "${{ inputs.agents }}" --rounds "$r" --seed "$s" --deadline "${{ inputs.budget }}" || true
+              git add results; git commit -m "truth: $m, seed $s" || true; git pull --rebase && git push
+            done
           done
+      - name: Save whatever exists if the job was stopped
+        if: always()
+        run: |
+          git config user.name "abhiramiramadas"
+          git config user.email "abhiramiramadas2004@gmail.com"
+          git add results; git commit -m "truth: partial checkpoint" || true; git pull --rebase && git push || true
