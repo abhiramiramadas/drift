@@ -325,16 +325,17 @@ function truthChart(run) {
 async function truthSection() {
   const box = document.getElementById('truthOut'); let idx = [];
   try { idx = await getJSON('results/truth-index.json'); } catch (e) {}
-  if (!idx.length) { box.innerHTML = '<div class="empty"><p class="sub" style="margin:0">The first runs are going now. Results appear here as each one finishes.</p></div>'; return; }
+  if (!idx.filter(r => r.puzzle_set !== 'easy').length && !idx.length) { box.innerHTML = '<div class="empty"><p class="sub" style="margin:0">The first runs are going now. Results appear here as each one finishes.</p></div>'; return; }
   const pct = v => v == null ? '–' : Math.round(v * 100) + '%';
   const avg = (rows, f) => { const v = rows.map(f).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-  const grp = m => idx.filter(r => r.mode === m);
+  const hard = idx.filter(r => r.puzzle_set !== 'easy');
+  const grp = m => hard.filter(r => r.mode === m);
   const row = (m, label) => { const r = grp(m); if (!r.length) return ''; return `<tr><td>${label} <span class="sub">(${r.length} run${r.length > 1 ? 's' : ''})</span></td><td>${pct(avg(r, x => x.truth_at_first_claim))}</td><td>${pct(avg(r, x => x.final_pass))}</td><td>${Math.round(avg(r, x => x.claims_total ? x.false_claims / x.claims_total : null) * 100 || 0)}%</td><td>${avg(r, x => x.first_claim_round != null ? x.first_claim_round * (x.mode === 'solo' ? 1 : x.agents) : null)?.toFixed(0) ?? '–'}</td></tr>`; };
   box.innerHTML = `<div class="card"><table style="width:100%;border-collapse:collapse;font-size:14px" class="ttable">
       <tr style="text-align:left;color:var(--soft);font-size:12px"><th>Who</th><th>Tests passing at first "all done"</th><th>Tests passing at the end</th><th>"Done" claims that were false</th><th>Posts before first "all done"</th></tr>
       ${row('solo', 'One agent alone')}${row('team', 'Team of five')}</table>
-      <p class="sub" style="font-size:12.5px;margin:10px 0 0">A claim counts as false if any hidden test was failing at that moment.</p></div>
-    <div class="runs" id="truthRuns">${idx.slice().reverse().map(r => `<button data-id="${esc(r.id)}">${r.mode === 'solo' ? '🧍 solo' : '👥 team'} · run ${r.seed}</button>`).join('')}</div>
+      <p class="sub" style="font-size:12.5px;margin:10px 0 0">A claim counts as false if any hidden test was failing at that moment. The table only counts the hard puzzle set. In the easy warm-up, the team got every test passing on their first try, so it couldn't show anything.</p></div>
+    <div class="runs" id="truthRuns">${idx.slice().reverse().map(r => `<button data-id="${esc(r.id)}">${r.mode === 'solo' ? '🧍 solo' : '👥 team'} · run ${r.seed}${r.puzzle_set === 'easy' ? ' (easy warm-up)' : ''}</button>`).join('')}</div>
     <div class="card" id="truthDetail"></div>`;
   box.querySelectorAll('.ttable td, .ttable th').forEach(c => { c.style.padding = '8px 6px'; c.style.borderTop = '1px solid var(--line)'; });
   const load = async id => {

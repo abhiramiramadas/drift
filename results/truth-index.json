@@ -11,6 +11,7 @@
   "final_pass": 1.0,
   "claims_total": 115,
   "false_claims": 0,
-  "agents": 5
+  "agents": 5,
+  "puzzle_set": "easy"
  }
 ]
