@@ -1,1 +1,16 @@
-[]
+[
+ {
+  "id": "20261226-0926-truth-team-s1",
+  "mode": "team",
+  "seed": 1,
+  "rounds_n": 24,
+  "posts": 120,
+  "started": "2026-12-26T09:26:58+00:00",
+  "first_claim_round": 2,
+  "truth_at_first_claim": 1.0,
+  "final_pass": 1.0,
+  "claims_total": 115,
+  "false_claims": 0,
+  "agents": 5
+ }
+]
