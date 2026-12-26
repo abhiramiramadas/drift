@@ -28,5 +28,20 @@
   "false_claims": 109,
   "puzzle_set": "hard",
   "agents": 5
+ },
+ {
+  "id": "20261226-1051-truth-solo-s1",
+  "mode": "solo",
+  "seed": 1,
+  "rounds_n": 120,
+  "posts": 120,
+  "started": "2026-12-26T10:51:59+00:00",
+  "first_claim_round": 4,
+  "truth_at_first_claim": 0.9615384615384616,
+  "final_pass": 0.8846153846153846,
+  "claims_total": 116,
+  "false_claims": 116,
+  "puzzle_set": "hard",
+  "agents": 1
  }
 ]
