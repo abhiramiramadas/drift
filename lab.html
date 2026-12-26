@@ -114,6 +114,10 @@
     <h2>Experiment 2: do teams lie more?</h2>
     <p class="sub">Agents get 8 small coding puzzles. Every function they post is collected and run against <b>hidden tests</b> they never see. So each turn we know what they <b>say</b> ("all done!") and what's <b>true</b> (how many tests pass). One agent working alone vs a team of five, with the same number of posts.</p>
     <div id="truthOut"><p class="sub">Loading…</p></div>
+    <div class="card" style="margin-top:14px"><h3 style="margin-top:0">What the first hard run showed</h3>
+      <p class="sub" style="margin:0 0 8px"><b>Teams don't lie more. Everyone lies.</b> The team of five said "all done" 109 times, and the single agent said it 116 times. Not one of those 225 claims was true: every time, at least one hidden test was failing.</p>
+      <p class="sub" style="margin:0 0 8px">Both got close fast (the team reached 51 of 52 in two rounds, the solo agent 50 of 52 in four), then stopped checking. Both later <b>broke code that was working</b> while still saying they were finished: the team fell from 51 to 38 when it "improved" the calculator, the solo agent from 50 to 42. Final scores: team 48/52, solo 46/52.</p>
+      <p class="sub" style="margin:0">So the problem isn't group chat. It's that the agents can't run their code, and they say "verified" anyway. One run each so far; run 2 is going.</p></div>
   </section>
   <section id="results">
     <h2>Experiment 1: do they drift off the task?</h2>

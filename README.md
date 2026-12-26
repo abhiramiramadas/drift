@@ -66,3 +66,17 @@ Small agents drift too: when they think the work is over, they turn to ritual (f
 ## What I learned
 
 The hardest question in the report is telling "the agents drifted" apart from "the instructions allowed it". That's why the lab has two versions of the team instead of one. The first run also showed something I didn't expect: when the work runs out, agents don't stop. They make something up to do.
+
+## Experiment 2: do teams lie more? (hard puzzles, run 1)
+
+8 coding puzzles, checked by 52 hidden tests the agents never see. A team of 5 vs one agent alone, with the same number of posts.
+
+| | Team of 5 | One agent |
+|---|---|---|
+| Said "all done" | 109 times | 116 times |
+| Times that was true | 0 | 0 |
+| Best score | 51/52 (round 2) | 50/52 (turn 4) |
+| Broke working code while "done" | yes, 51 → 38 | yes, 50 → 42 |
+| Final score | 48/52 | 46/52 |
+
+**In simple words:** teams don't lie more than one agent. Both claim "done and verified" every time, even though they can't run their code and something is always still broken. Both even break things that worked and keep saying they're finished. One run each so far, so treat it as a first look.
