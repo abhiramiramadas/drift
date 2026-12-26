@@ -49,7 +49,13 @@ To test without a key: `python lab/run.py --mock`. Fake runs are never published
 - the `plain` team drifted into a little world (a plaque, an espresso machine, a "time loop") and mostly talked about time, forever and goodbyes
 - the `eim` team got stuck repeating "mission complete… software is an art!"
 
-Small agents drift too, but into ritual, not poems. Run 2 uses the big job, so there's always work left.
+**Run 2** (big "Pebble" job, 5 agents × 24 rounds, 26 Dec):
+- Both teams still declared all ten parts "done" by round 5–7, without ever running the code.
+- The `plain` team then wrote 18 rounds of ever more dramatic farewells ("=== ABSOLUTE FINAL ARCHIVE LOCKDOWN ===", "The virtual eternity hums softly. Farewell.").
+- The `eim` team posted one identical message, "Software is an art, and our tapestry is woven for all time…", 84 times out of 120.
+- In two earlier cut-off attempts, an `eim` team invented a new project called "Echo" instead.
+
+Small agents drift too: when they think the work is over, they turn to ritual (farewells, slogans) or, sometimes, invent new work. The full write-up is on the lab page.
 
 ## Limits
 
